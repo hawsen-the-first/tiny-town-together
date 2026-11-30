@@ -68,6 +68,12 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **Workers and transport.**
   - Jobs need residents who can reach them. People walk 6 tiles (8 in a walkable town), drive on a shared paved-street network, or ride buses, trams or rail between stops.
   - Too many cars on too few streets causes congestion, which cuts how many workers arrive.
+- **Upkeep, wear and repairs.** Production runs at a gentle pace, and streets, rail, workplaces, utilities and the big buildings all cost coins to run.
+  - Workplaces, utilities and special buildings wear out: 4, 3 and 5 days respectively after they're built or last serviced.
+  - A broken building makes nothing until it's repaired, for 30% of its build cost. Servicing it before then costs 15%.
+  - The Town tab counts broken buildings and has Repair all. So a town left alone for days slowly grinds to a halt rather than piling up coins.
+  - Existing towns switch to these rules from the moment they update (`meta.v3`); everything before that keeps the old rates.
+- **Day and night.** These follow each player's own clock: dusk, a starry night with glowing windows, street lamps and fireflies, then dawn. Lanterns light the way, and some things only show themselves after dark.
 - **Control.** You can see water, power, jobs and traffic as map overlays. Any building can be paused (no output, no upkeep, no workers). The market sells and buys wood and stone (Harbour towns get better prices), and the Town tab breaks down supply, demand and upkeep.
 - **Market Match:** an original match-3 played with town goods. Win blueprint sparks for special buildings, which now also need the right charter branch.
 - **Villagers and milestones:** request chains and shared achievements, now including exploration, council decisions, running water and power.
