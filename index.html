@@ -305,8 +305,8 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
         <div id="feed"></div>
         <h3>Keepsakes album</h3>
         <div id="album"></div>
-        <h3>Sound and seasons</h3>
-        <div class="rowb"><button class="btn alt" id="sndBtn"></button><button class="btn alt" id="hemiBtn"></button></div>
+        <h3>Settings</h3>
+        <div class="rowb"><button class="btn alt" id="sndBtn"></button><button class="btn alt" id="hemiBtn"></button><button class="btn alt" id="liteBtn"></button></div>
         <h3>Play together</h3>
         <p class="hint" id="inviteHint">Everyone who opens this page builds the <b>same town</b>, live. To invite your partner, share this page with them as a <b>Contributor</b>. Buildings keep producing while you're both away.</p>
         <p class="hint">Town code: <b id="code"></b>. You can also start a separate town, or join one by its code.</p>
@@ -2342,6 +2342,27 @@ function celebrateChest(by) {
   $('#mclose').onclick = closeModal; refresh();
 }
 
+// ---------- battery saver: no shadows, lower resolution, 30 frames a second ----------
+let LITE = false; try { LITE = localStorage.getItem('ttt-lite') === '1'; } catch (e) {}
+function applyLite() {
+  renderer.setPixelRatio(LITE ? 1 : Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = !LITE; sun.castShadow = !LITE;
+  scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); });
+  layout();
+}
+// ---------- what's new: a short card after each update ----------
+const WHATS_NEW = {v:'2026-11-lost-map', items:[
+  ['The Lost Map', 'a finale that ties the mysteries together. You\'ll need both your spades.'], ['Notes on buildings', 'pin a message for your partner to find.'],
+  ['A town cat', 'to name and cuddle once you have a few homes.'], ['Wish lanterns', 'light them together when you\'re both here after dark.'],
+  ['The Thornwick caravan', 'daily trades, plus eight curios to collect.'], ['Seasons, festivals and postcards', 'snow, blossom and keepsakes for your fridge.'],
+  ['The Merry Wren', 'a shipwreck mystery told through bottles.'], ['Repairs', 'buildings wear out now, so look after them.'],
+]};
+function maybeWhatsNew() {
+  let seen = null; try { seen = localStorage.getItem('ttt-whatsnew'); localStorage.setItem('ttt-whatsnew', WHATS_NEW.v); } catch (e) { return; }
+  if (seen === WHATS_NEW.v || (!seen && !S.tiles.size) || !$('#modal').hidden) return;
+  modal(`<h2>New in your town</h2><ul>${WHATS_NEW.items.map(([a, b]) => `<li><b>${esc(a)}</b>: ${esc(b)}</li>`).join('')}</ul><button class="btn" id="mclose">Let's go</button>`);
+  $('#mclose').onclick = closeModal;
+}
+
 // ---------- little sounds for the magical moments (synthesised, no files) ----------
 let AC = null, muted = false; try { muted = localStorage.getItem('ttt-mute') === '1'; } catch (e) {}
 function sound(kind) {
@@ -2355,7 +2376,8 @@ function sound(kind) {
     else if (kind === 'bottle') { tone(880, 0, .12, 'square', .2); [659, 784, 988].forEach((f, i) => tone(f, .12 + i * .08, .5, 'sine', .5)); }
   } catch (e) {}
 }
-function renderSoundBtn() { const b = $('#sndBtn'); if (b) b.textContent = muted ? 'Sound effects: off' : 'Sound effects: on'; const h = $('#hemiBtn'); if (h) h.textContent = `Seasons: ${SOUTH ? 'southern' : 'northern'} hemisphere (${seasonNow()})`; }
+function renderSoundBtn() { const lb = $('#liteBtn'); if (lb) lb.textContent = LITE ? 'Battery saver: on' : 'Battery saver: off'; const b = $('#sndBtn'); if (b) b.textContent = muted ? 'Sound effects: off' : 'Sound effects: on'; const h = $('#hemiBtn'); if (h) h.textContent = `Seasons: ${SOUTH ? 'southern' : 'northern'} hemisphere (${seasonNow()})`; }
+$('#liteBtn').onclick = () => { LITE = !LITE; try { localStorage.setItem('ttt-lite', LITE ? '1' : '0'); } catch (e) {} applyLite(); renderSoundBtn(); toast(LITE ? 'Battery saver on: no shadows, softer graphics, 30 frames a second' : 'Battery saver off'); };
 $('#hemiBtn').onclick = () => { SOUTH = !SOUTH; try { localStorage.setItem('ttt-south', SOUTH ? '1' : '0'); } catch (e) {} checkSeason(); renderSoundBtn(); };
 $('#sndBtn').onclick = () => { muted = !muted; try { localStorage.setItem('ttt-mute', muted ? '1' : '0'); } catch (e) {} renderSoundBtn(); if (!muted) sound('discover'); };
 renderSoundBtn();
@@ -2868,6 +2890,7 @@ function onReady() {
   S.meLoaded = true; S.ready = true; setTimeout(checkRecipes, 500); S.lvl = lvlOf(totals(now()).pop);
   S.me.lastSeen = now(); saveMe();
   showBanner(); refresh();
+  setTimeout(maybeWhatsNew, 1500);
   if (S.prevSeen && now() - S.prevSeen > 5 * 60000) welcomeBack(S.prevSeen);
   else if (!S.tiles.size && !mine) modal(`<h2>Welcome to your tiny town</h2><p>Build it together, live. Whatever one of you builds, the other sees right away.</p>
     <ul><li><b>Build</b> roads, homes and workshops. They make coins, wood and stone, even while you're both away.</li><li><b>Hide</b> a surprise with a note for your partner to hunt down.</li><li><b>Find</b> what they hid. The ring gets warmer as you get close.</li></ul>
@@ -3406,6 +3429,7 @@ const easeBack = t => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) +
 let lastT = performance.now();
 function frame(t) {
   requestAnimationFrame(frame);
+  if (LITE && t - (frame.last || 0) < 31) return; frame.last = t;
   try { frameBody(t); } catch (e) { if (!frame.warned) { frame.warned = true; console.error(e); } }
 }
 function frameBody(t) {
@@ -3454,6 +3478,7 @@ new ResizeObserver(layout).observe($('#dockIn'));
 const start = d => {
   if (d && d.cam) Object.assign(cam, d.cam);
   else cam.dist = innerWidth / innerHeight < .8 ? 25 : 21;
+  if (LITE) applyLite();
   layout(); updCam(); updateSky(); requestAnimationFrame(frame);
   if (d && d.tab && d.tab !== 'build') setTab(d.tab);
   connect(cidFromHash());

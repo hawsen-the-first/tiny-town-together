@@ -119,6 +119,8 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **The Lost Map (finale).** Owning the map fragment curio and having solved the Merry Wren puts an X on the map, far from home.
   - Digging there takes three digs, one per person per day, and both of you have to take part.
   - The chest holds the Wanderer's story, which ties the stones, the bell and the ship together, plus a big reward and the Moonlit Arch.
+- **Settings** (Town tab): sound effects, seasons hemisphere, and a battery saver that turns off shadows, renders at a lower resolution and caps the frame rate at 30 fps.
+- **What's new card.** After an update, returning players see a short list of what's new, once.
 - **Sound effects.** Soft synthesised chimes play for discoveries, bottles, the waking stones and the bell. You can switch them off in the Town tab.
 - **The daily duet.** A small challenge every day that each of you does your own half of: build five things, win a Market Match round, hide or find a surprise, send a scout, or repair something.
   - When you've both done your part, either of you collects the reward for the town.
