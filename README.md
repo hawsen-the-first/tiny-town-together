@@ -10,7 +10,7 @@ One container serves the game and syncs everyone in real time over WebSockets. T
 docker compose up -d --build
 ```
 
-Then open `http://<homelab-ip>:8080`. Everyone on that address builds the same town.
+Then open `http://<homelab-ip>:2323`. Everyone on that address builds the same town.
 
 - **Players are known by name.** The first time a device opens the game, it asks for your name.
   - A new name becomes yours.
@@ -20,20 +20,20 @@ Then open `http://<homelab-ip>:8080`. Everyone on that address builds the same t
 
 - **Cleaning up duplicate players.** Set `ADMIN_KEY` (in `.env` next to `compose.yaml`) to turn on admin commands. Merging a duplicate into the real player adds their ledgers together, so every town's balance stays the same. It moves their votes and re-credits their buildings, gifts and scouts. Any device still using the old identity switches to the surviving player the next time it connects.
   ```bash
-  curl -s "http://localhost:8080/api/admin/players?admin=$ADMIN_KEY"                   # everyone, with towns and last seen
-  curl -s -X POST "http://localhost:8080/api/admin/dedupe?admin=$ADMIN_KEY"            # preview merging same-name players
-  curl -s -X POST "http://localhost:8080/api/admin/dedupe?admin=$ADMIN_KEY&apply=1"    # do it
-  curl -s -X POST "http://localhost:8080/api/admin/merge?admin=$ADMIN_KEY&from=UID&into=UID"  # merge any two, e.g. "Reub" into "Reuben"
+  curl -s "http://localhost:2323/api/admin/players?admin=$ADMIN_KEY"                   # everyone, with towns and last seen
+  curl -s -X POST "http://localhost:2323/api/admin/dedupe?admin=$ADMIN_KEY"            # preview merging same-name players
+  curl -s -X POST "http://localhost:2323/api/admin/dedupe?admin=$ADMIN_KEY&apply=1"    # do it
+  curl -s -X POST "http://localhost:2323/api/admin/merge?admin=$ADMIN_KEY&from=UID&into=UID"  # merge any two, e.g. "Reub" into "Reuben"
   ```
   Dedupe groups players by name, ignoring capitals and spaces. It keeps whoever registered that name, or else whoever was seen most recently.
 - **Access key (optional):** run `ACCESS_KEY=something docker compose up -d`, or put `ACCESS_KEY=...` in a `.env` file next to `compose.yaml`. Each device asks for the key once.
 - **HTTPS for installing the app:** browsers only allow "Install app" and offline play over HTTPS (plain http works for playing). Put it behind your reverse proxy, which handles WebSockets automatically. For example, with Caddy:
   ```
   town.home.example {
-    reverse_proxy tiny-town:8080
+    reverse_proxy tiny-town:8080   # inside Docker; from the host use localhost:2323
   }
   ```
-  Or run `tailscale serve --bg 8080` on the host to get an HTTPS URL on your tailnet.
+  Or run `tailscale serve --bg 2323` on the host to get an HTTPS URL on your tailnet.
 - **Backup:** `GET /api/export?town=home&key=...` downloads a town as JSON. You can also copy the SQLite files from the volume: `docker cp tiny-town:/data ./backup`.
 - **Update:** `git pull && docker compose up -d --build`. Data stays in the `town-data` volume.
 - **Health:** `/healthz`, which the container's own healthcheck also uses.
