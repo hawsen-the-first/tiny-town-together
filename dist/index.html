@@ -295,6 +295,8 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
         <div id="trade"></div>
         <h3>Mysteries</h3>
         <div id="mysteries"></div>
+        <h3>Memories</h3>
+        <div id="memories"></div>
         <h3>Almanac</h3>
         <div id="almanac"></div>
         <h3>Journal</h3>
@@ -1777,7 +1779,7 @@ function renderAlmanac() {
 }
 
 // ---------- messages in bottles: one washes up somewhere along the water each day ----------
-const BOTTLE_GIFT = {treasure:{c:60, w:30, s:20}, note:{j:15}, hint:{j:5}, duet:{j:20}};
+const BOTTLE_GIFT = {treasure:{c:60, w:30, s:20}, note:{j:15}, hint:{j:5}, duet:{j:20}, wish:{j:30}};
 const NOTES = ['Whoever finds this: you are doing brilliantly. The other one owes you a cup of tea.', 'If you are reading this, look up and smile at whoever you are building this town with.',
   'I buried nothing here. But you did look, and that is half the fun.', 'Roses are red, lanes are cobbled, this town looks lovely, even if it wobbled.',
   'Note to self: one more house. Just one. Okay, two.', 'The best thing about this town is who you are building it with.',
@@ -1826,10 +1828,63 @@ function showBottle(f, mine) {
 }
 function ingestFinds(list) {
   const before = S.finds, m = new Map();
-  for (const [id, d] of list) if (/^(b|duet)\d+$/.test(id) && d && ['hint', 'treasure', 'note', 'sparks', 'duet'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, streak:clamp(Math.floor(num(d.streak)), 1, 99)});
+  for (const [id, d] of list) if (/^(b|duet|wish)\d+$/.test(id) && d && ['hint', 'treasure', 'note', 'sparks', 'duet', 'wish'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, streak:clamp(Math.floor(num(d.streak)), 1, 99), with:String(d.with || ''), wishes:d.wishes && typeof d.wishes === 'object' ? Object.fromEntries(Object.entries(d.wishes).slice(0, 4).map(([k, v]) => [String(k), String(v || '').slice(0, 80)])) : {}});
   S.finds = m;
-  if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) toast(f.kind === 'duet' ? `${nm(f.by)} collected today's duet reward for you both!` : `${nm(f.by)} found today's message in a bottle!`);
+  if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) { if (f.kind !== 'wish') toast(f.kind === 'duet' ? `${nm(f.by)} collected today's duet reward for you both!` : `${nm(f.by)} found today's message in a bottle!`); }
   syncBottle(); refresh();
+}
+
+// ---------- wish lanterns: a moment that needs you both online, after dark ----------
+const partnersHere = () => [...new Set(S.peers.filter(p => !p.isMe && p.by && p.by !== S.uid).map(p => p.by))];
+let wishPending = null;
+function wishPrompt(title, body, btn) {
+  return new Promise(res => {
+    modal(`<h2>${title}</h2><p>${body}</p><input id="wishTxt" type="text" maxlength="80" placeholder="Make a wish (only the two of you will see it)" style="width:100%;margin:0 0 12px"><div class="rowb" style="justify-content:center;margin:0"><button class="btn" id="wishOk">${btn}</button><button class="btn alt" id="wishNo">Not now</button></div>`);
+    $('#wishOk').onclick = () => { const v = $('#wishTxt').value.trim().slice(0, 80); closeModal(); res({ok:true, wish:v}); };
+    $('#wishNo').onclick = () => { closeModal(); res({ok:false}); };
+  });
+}
+async function lightWish() {
+  if (S.finds.has('wish' + dayNo())) return toast("You've already sent lanterns up tonight. Try again tomorrow night.");
+  if (!isNight()) return toast('Wish lanterns only fly after dark.');
+  const ps = partnersHere(); if (!ps.length) return toast('Your partner needs to be here too. Wish lanterns are lit together.');
+  const r = await wishPrompt('A wish lantern', `You're holding a paper lantern. When ${esc(nm(ps[0]))} lights theirs, you'll let them go together.`, 'Light it'); if (!r.ok) return;
+  wishPending = {id:rid(), wish:r.wish, at:now()};
+  S.room.emit('wish', {phase:'invite', id:wishPending.id}).catch(() => {});
+  toast(`Waiting for ${nm(ps[0])} to light theirs…`, 'Cancel', () => { wishPending = null; });
+  setTimeout(() => { if (wishPending && now() - wishPending.at >= 59000) { wishPending = null; toast('The lantern flickers out. Maybe another time.'); } }, 60000);
+}
+async function onWish(m) {
+  if (m.isMe || !m.data) return; const d = m.data;
+  if (d.phase === 'invite') {
+    if (!isNight() || S.finds.has('wish' + dayNo())) return;
+    const r = await wishPrompt(`${esc(nm(m.by))} is holding a wish lantern`, 'Under the stars, with a paper lantern glowing in their hands. Light yours and let them go together?', 'Light mine');
+    if (r.ok) S.room.emit('wish', {phase:'accept', id:d.id, wish:r.wish}).catch(() => {});
+  } else if (d.phase === 'accept' && wishPending && d.id === wishPending.id) {
+    const id = 'wish' + dayNo(), doc = {by:S.uid, at:now(), kind:'wish', with:m.by, wishes:{[S.uid]:wishPending.wish, [m.by]:String(d.wish || '').slice(0, 80)}};
+    wishPending = null; S.finds.set(id, {...doc, streak:1}); write('finds', id, doc).catch(writeFail);
+    S.room.emit('wish', {phase:'go', id:d.id}).catch(() => {}); releaseLanterns(doc);
+  } else if (d.phase === 'go') setTimeout(() => { const f = S.finds.get('wish' + dayNo()); releaseLanterns(f || {by:m.by, with:S.uid, wishes:{}}); }, 600);
+}
+const SKYLANTERN = new THREE.SpriteMaterial({map:glowTex, color:'#ffb35c', blending:THREE.AdditiveBlending, depthWrite:false, transparent:true});
+const skyLanterns = [];
+function releaseLanterns(f) {
+  sound('discover');
+  for (let i = 0; i < 30; i++) { const s = new THREE.Sprite(SKYLANTERN); s.position.set(cam.tx + (Math.random() - .5) * 8, .5, cam.tz + (Math.random() - .5) * 8); s.scale.setScalar(.5 + Math.random() * .4); s.userData = {t0:performance.now() + i * 180, vx:(Math.random() - .5) * .3, vz:(Math.random() - .5) * .3}; scene.add(s); skyLanterns.push(s); }
+  const ws = Object.entries(f.wishes || {}).filter(([, v]) => v);
+  setTimeout(() => { modal(`<h2>Wish lanterns</h2><p>You and ${esc(nm(f.by === S.uid ? f.with : f.by))} let your lanterns go, and watched them drift up until they were stars.</p>${ws.map(([u, v]) => `<blockquote><span class="hint" style="display:block;margin:0 0 4px">${esc(u === S.uid ? 'Your wish' : nm(u) + "'s wish")}</span>“${esc(v)}”</blockquote>`).join('')}<div class="rw" style="display:flex;justify-content:center;margin:0 0 14px">${ICON.j}+30 · kept in Memories</div><button class="btn" id="mclose">Goodnight</button>`); $('#mclose').onclick = closeModal; refresh(); }, 4500);
+}
+function animateLanterns(t) {
+  for (let i = skyLanterns.length - 1; i >= 0; i--) {
+    const s = skyLanterns[i], u = s.userData, k = (t - u.t0) / 12000; if (k < 0) { s.visible = false; continue; } s.visible = true;
+    if (k >= 1) { scene.remove(s); skyLanterns.splice(i, 1); continue; }
+    s.position.y = .5 + k * 14; s.position.x += u.vx * .02; s.position.z += u.vz * .02; s.material.opacity = k < .1 ? k * 10 : 1 - Math.max(0, (k - .7) / .3);
+  }
+}
+function renderMemories() {
+  const ws = [...S.finds.values()].filter(f => f.kind === 'wish').sort((a, b) => b.at - a.at);
+  $('#memories').innerHTML = ws.length ? `<div class="list">${ws.map(f => `<div class="item" style="grid-template-columns:1fr auto"><div><span class="who">Wish lanterns with ${esc(nm(f.by === S.uid ? f.with : f.by))}</span>${Object.entries(f.wishes).filter(([, v]) => v).map(([u, v]) => `<q>${esc(u === S.uid ? 'You' : nm(u))}: “${esc(v)}”</q>`).join('')}</div><span class="when">${new Date(f.at).toLocaleDateString()}</span></div>`).join('')}</div>`
+    : '<div class="empty">When you\'re both here after dark, light a wish lantern together from Who\'s here. Your wishes are kept here.</div>';
 }
 
 // ---------- the daily duet: a small challenge each of you does your half of ----------
@@ -1895,7 +1950,7 @@ function wakeStones() {
 function celebrateStones(by) {
   confetti(); syncGlows(); sound('stones');
   modal(`<img alt="" src="${THUMB.circle}"><h2>The stones wake!</h2><p>${by === S.uid ? 'As you touch the last stone' : esc(nm(by)) + ' touched the last stone, and'}, the spirals flare blue and the circle hums a low note you feel more than hear.</p>
-    <p>Someone has been waiting a long time for this. A hooded traveller is walking up the lane…</p><div class="rw" style="justify-content:center;margin:0 0 14px">${ICON.c}+150 ${ICON.j}+30 ${ICON.sp}+8 sparks</div><button class="btn" id="mclose">Who are you?</button>`);
+    <p>Someone has been waiting a long time for this. A hooded traveller is walking up the lane…</p><div class="rw" style="display:flex;justify-content:center;margin:0 0 14px">${ICON.c}+150 ${ICON.j}+30 ${ICON.sp}+8 sparks</div><button class="btn" id="mclose">Who are you?</button>`);
   $('#mclose').onclick = closeModal; refresh();
 }
 function renderMysteries() {
@@ -1930,7 +1985,7 @@ function bellSheet(x, y, t) {
 function celebrateBell(by) {
   confetti(); sound('bell');
   modal(`<img alt="" src="${THUMB.belltower}"><h2>The bell rings!</h2><p>${by === S.uid ? 'As the first light touches the water' : 'At first light, ' + esc(nm(by)) + ' was on the bridge when'}, a deep, clear note rolls up from under the lake, then another, and the whole marsh goes quiet to listen.</p>
-    <div class="rw" style="justify-content:center;margin:0 0 14px">${ICON.c}+100 ${ICON.j}+20 ${ICON.sp}+6 sparks · Bell Tower unlocked</div><button class="btn" id="mclose">Beautiful</button>`);
+    <div class="rw" style="display:flex;justify-content:center;margin:0 0 14px">${ICON.c}+100 ${ICON.j}+20 ${ICON.sp}+6 sparks · Bell Tower unlocked</div><button class="btn" id="mclose">Beautiful</button>`);
   $('#mclose').onclick = closeModal; refresh();
 }
 // ---------- little sounds for the magical moments (synthesised, no files) ----------
@@ -2238,8 +2293,9 @@ function renderPeeps() {
   const ids = [S.uid, ...new Set([...S.players.keys(), ...online.keys()])].filter((v, i, a) => v && a.indexOf(v) === i).slice(0, 5);
   $('#peeps').innerHTML = ids.map(id => `<div class="av ${online.has(id) || id === S.uid ? 'on' : ''}" style="background:${colOf(id)}" title="${esc(nm(id))}">${esc((id === S.uid ? (S.me.name || NAMES.get(id)?.name || 'Me') : nm(id)).slice(0, 1).toUpperCase())}</div>`).join('');
   const tp = $('#townPeople');
-  if (tp) tp.innerHTML = ids.map(id => `<span class="item" style="grid-template-columns:auto auto;padding:6px 10px"><i class="pip" style="background:${online.has(id) || id === S.uid ? '#3ddc84' : '#c9c1b1'}"></i><b>${esc(id === S.uid ? 'You' : nm(id))}</b></span>`).join('') + (S.room ? '<button class="btn alt" id="waveBtn">Wave hello</button>' : '');
+  if (tp) tp.innerHTML = ids.map(id => `<span class="item" style="grid-template-columns:auto auto;padding:6px 10px"><i class="pip" style="background:${online.has(id) || id === S.uid ? '#3ddc84' : '#c9c1b1'}"></i><b>${esc(id === S.uid ? 'You' : nm(id))}</b></span>`).join('') + (S.room ? '<button class="btn alt" id="waveBtn">Wave hello</button><button class="btn alt" id="wishBtn">Light a wish lantern</button>' : '');
   const wb = $('#waveBtn'); if (wb) wb.onclick = wave;
+  const wl = $('#wishBtn'); if (wl) wl.onclick = lightWish;
 }
 function refresh() {
   if (refresh.q) return; refresh.q = true;
@@ -2310,7 +2366,7 @@ function renderTown() {
     <div class="hint" style="margin:0"><b>${LEVELS[li].n}</b>${nx ? ` · ${nx.p - pop} more people to become a ${nx.n}` : ' · the biggest it gets'}</div>
     <div class="bar"><i style="width:${nx ? clamp((pop - LEVELS[li].p) / (nx.p - LEVELS[li].p) * 100, 2, 100) : 100}%"></i></div>
     <p class="hint cost" style="justify-content:flex-start;font-size:14px;margin:6px 0 12px">Town makes ${RES.map(k => `${ICON[k]}${fmt(rate[k])}`).join(' ')} per minute, even while you're away.</p>`;
-  renderEcon(); renderAlmanac(); renderMysteries();
+  renderEcon(); renderAlmanac(); renderMysteries(); renderMemories();
   const ev = [];
   for (const t of S.tiles.values()) if (!netType(t.t) && t.t !== 'lot' && !B[t.t].keep) ev.push([t.at, t.by, `built ${B[t.t].n.toLowerCase()}`]);
   for (const g of S.gifts.values()) { ev.push([g.at, g.by, 'hid a surprise somewhere']); if (g.foundBy) ev.push([g.foundAt, g.foundBy, `found ${g.by === S.uid ? 'your' : nm(g.by) + "'s"} ${B[g.k].n.toLowerCase()}`]); }
@@ -2318,7 +2374,7 @@ function renderTown() {
   for (const [id, u] of S.unlocks) ev.push([u.at, u.by, `unlocked the ${B[id].n.toLowerCase()} blueprint`]);
   for (const v of S.votes.values()) { const m = MOTIONS.find(x => x.id === v.m), o = m && m.opts.find(x => x.id === v.c); if (o) ev.push([v.at, v.by, `voted for ${o.n.toLowerCase()}`]); }
   for (const [k, e] of S.exps) { ev.push([e.at, e.by, `sent a scout ${compass(...k.split('_').map(Number))}`]); }
-  for (const f of S.finds.values()) ev.push([f.at, f.by, f.kind === 'duet' ? 'completed the daily duet' : 'opened a message in a bottle']);
+  for (const f of S.finds.values()) ev.push([f.at, f.by, f.kind === 'duet' ? 'completed the daily duet' : f.kind === 'wish' ? `released wish lanterns with ${nm(f.with)}` : 'opened a message in a bottle']);
   for (const [id, d] of S.discoveries) { const r = RECIPES.find(x => x.id === id); ev.push([d.at, d.by, r ? `discovered the ${r.n}` : 'woke the old stones']); }
   ev.sort((a, b) => b[0] - a[0]);
   $('#feed').innerHTML = ev.length ? `<div class="list">${ev.slice(0, 12).map(([at, by, txt]) => `<div class="item"><i class="pip" style="background:${colOf(by)}"></i><div><span class="who">${esc(nm(by))}</span> ${esc(txt)}</div><span class="when">${ago(at)}</span></div>`).join('')}</div>` : '<div class="empty">Nothing built yet. The first road is the hardest.</div>';
@@ -2348,6 +2404,7 @@ function tick() {
     syncTiles(); refresh();
   }
   if (S.ready && dayNo() !== S.bottleDay) { S.bottleDay = dayNo(); syncBottle(); if (bottleSpot() && !S.finds.has('b' + dayNo())) setTimeout(() => toast('Something glints by the water today…'), 2500); }
+  if (S.ready && !S.wishNudged && isNight() && S.room && partnersHere().length && !S.finds.has('wish' + dayNo())) { S.wishNudged = true; setTimeout(() => toast(`You and ${nm(partnersHere()[0])} are both here tonight. Light a wish lantern together?`, 'Light one', lightWish), 3000); }
   const nb = brokenIds().length, td = $('#townDot'); if (td) { td.hidden = !nb; td.textContent = nb; }
   for (const t of ['bulldoze', ...ORDER]) {
     const el = $('#c-' + t), b = el.parentElement;
@@ -2629,6 +2686,7 @@ async function connect(cid) {
   try { S.room = link ? link.room : c.db && c.room ? await c.room.join('town-' + cid) : (!c.db ? localRoom(cid, c.uid) : null); } catch (e) { S.room = null; }
   if (S.room) {
     S.unsubs.push(S.room.onPeers(onPeers, () => {}));
+    S.unsubs.push(S.room.on('wish', onWish, () => {}));
     S.unsubs.push(S.room.on('wave', m => { if (m.isMe) return; const pm = peerMarks.get(m.peer); toast(`${nm(m.by)} waves hello`); if (pm) float(pm.x, pm.y, ICON.j + ICON.j + ICON.j, 2200, 1.2); else confetti(); }, () => {}));
   }
   resolveNames([c.uid]);
@@ -3025,7 +3083,7 @@ function frameBody(t) {
     pm.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; pm.el.style.opacity = vis ? 1 : 0;
   }
   if (bottleMesh && bottleMesh.visible) { bottleMesh.position.y = baseY(...bottleMesh.userData.at) + .08 + Math.sin(t / 500) * .04; bottleMesh.rotation.y = Math.sin(t / 1300) * .5; TWINKLE.opacity = .45 + .45 * Math.abs(Math.sin(t / 450)); }
-  animateNight(t);
+  animateNight(t); if (skyLanterns.length) animateLanterns(t);
   renderer.render(scene, camera);
 }
 

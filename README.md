@@ -5,6 +5,7 @@ A mobile-first co-op 3D city builder (three.js r128) for two or more people buil
 ## What's new
 - **Mysteries.** The Old Stones (a split riddle, solved at night) and the Sunken Bell (a split riddle, solved at first light) each end in a celebration and a reward. The Old Stones also bring the Wanderer.
 - **The Almanac.** Five secret buildings found by arranging the town just so, with cryptic hints.
+- **Together moments.** Wish lanterns need you both online at night, and your wishes are kept in Memories.
 - **Daily reasons to return.** Each day brings a message in a bottle and a daily duet with a streak.
 - **Day and night** follow your own clock, with glowing windows, lanterns, stars and fireflies.
 - **Villager dilemmas** at the council: fishing fleet or nature reserve, bright nights or dark skies.
@@ -96,6 +97,9 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **The daily duet.** A small challenge every day that each of you does your own half of: build five things, win a Market Match round, hide or find a surprise, send a scout, or repair something.
   - When you've both done your part, either of you collects the reward for the town.
   - Consecutive days build a streak worth more coins, up to a week.
+- **Wish lanterns.** When you're both online after dark, either of you can light a wish lantern from Who's here, and the other is invited to light theirs.
+  - The lanterns rise together over the town.
+  - Both wishes are kept in the Town tab's Memories, once a night.
 - **Messages in bottles.** Each day a bottle washes up somewhere along your revealed shores and riverbanks, in the same place for every player. Whoever spots it first opens it.
   - It holds an Almanac hint, treasure, blueprint sparks or a note. Notes are sometimes sweet, sometimes silly, and occasionally a sailor's clue to the Old Stones.
   - Your partner is told when you've got there first.
