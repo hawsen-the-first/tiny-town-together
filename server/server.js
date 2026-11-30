@@ -28,7 +28,7 @@ const q = {
   towns: db.prepare('SELECT town, COUNT(*) AS docs, MAX(updated) AS updated FROM docs GROUP BY town'),
 };
 
-const COLS = new Set(['tiles', 'players', 'gifts', 'claims', 'unlocks', 'meta']);
+const COLS = new Set(['tiles', 'players', 'gifts', 'claims', 'unlocks', 'votes', 'decisions', 'expeditions', 'meta']);
 const TOPICS = new Set(['wave']);
 const ID_RE = /^[A-Za-z0-9_.~:@+-]{1,64}$/;
 const TOWN_RE = /^[a-z0-9-]{1,24}$/;
@@ -121,10 +121,15 @@ function onConnection(ws, town, uid) {
       const { col, id } = m;
       if (!COLS.has(col) || !ID_RE.test(String(id))) return ack(false, 'invalid_argument');
       if (col === 'players' && id !== uid) return ack(false, 'invalid_argument'); // each player writes only their own ledger
+      if (col === 'votes' && !String(id).endsWith('~' + uid)) return ack(false, 'invalid_argument'); // and casts only their own vote
+      if (col === 'decisions' && m.t !== 'set') return ack(false, 'invalid_argument');
       if (m.t === 'del') { q.del.run(town, col, id); broadcast(town, { t: 'del', col, id }); return ack(true); }
       if (!m.data || typeof m.data !== 'object' || Array.isArray(m.data)) return ack(false, 'invalid_argument');
       let data = m.data;
       const existing = q.get.get(town, col, id);
+      if (col === 'decisions' && existing) { // council decisions are permanent: the first one stands
+        ws.send(JSON.stringify({ t: 'put', col, id, data: JSON.parse(existing.data) })); return ack(true);
+      }
       if (m.t === 'upd') { if (!existing) return ack(false, 'invalid_argument'); data = { ...JSON.parse(existing.data), ...data }; }
       const json = JSON.stringify(data);
       if (json.length > MAX_DOC) return ack(false, 'invalid_argument');

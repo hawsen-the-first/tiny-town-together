@@ -177,6 +177,40 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
 .pzEnd .rw{justify-content:center;font-size:17px;margin:6px 0 14px}
 .pzEnd .rw svg{width:22px;height:22px}
 @media(orientation:landscape) and (max-height:560px){.pzIn{grid-template-columns:minmax(0,1fr) auto;max-width:none;align-items:center;gap:16px}.pzHead{margin-top:8px}}
+.cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 8px}
+.cats::-webkit-scrollbar{display:none}
+.cats button{flex:none;font:600 14px Fredoka,sans-serif;padding:6px 12px;border-radius:999px;background:#f1e6cf;color:var(--soft);min-height:36px}
+.cats button[aria-pressed=true]{background:var(--ink);color:#fff}
+#layersBtn{position:absolute;right:max(16px,env(safe-area-inset-right,0px));width:44px;height:44px;border-radius:50%;background:#fffaf0ee;box-shadow:0 2px 0 #0000001a;display:grid;place-items:center;color:var(--ink);z-index:2}
+#layersBtn svg{width:24px;height:24px}
+#layersBtn[aria-expanded=true],#layersBtn.on{background:var(--ink);color:#fff}
+#layersMenu{position:absolute;right:max(16px,env(safe-area-inset-right,0px));background:var(--card);border-radius:16px;padding:6px;display:grid;gap:4px;box-shadow:0 6px 20px #1f2d3d33;z-index:3}
+#layersMenu button{font:600 15px Fredoka,sans-serif;padding:8px 16px;border-radius:10px;text-align:left;min-height:40px}
+#layersMenu button[aria-pressed=true]{background:#ffeccc}
+#legend{position:absolute;left:50%;transform:translateX(-50%);background:#1f2d3dea;color:#fff;border-radius:12px;padding:7px 12px;font-size:13px;max-width:calc(100% - 32px);text-align:center;pointer-events:none}
+.motion{background:#fff;border:2px solid #ffd0b8;border-radius:18px;padding:12px;margin:0 0 12px}
+.motion .who{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center}
+.motion .who img{width:44px;height:44px;object-fit:contain}
+.opts{display:grid;gap:8px;margin:10px 0 6px}
+.opt{border:2px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:6px}
+.opt.mine{border-color:var(--coral);background:#fff6f2}
+.opt.no{opacity:.55}
+.opt .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.opt b{font:600 16px Fredoka,sans-serif}
+.opt .unl{display:flex;gap:4px}
+.opt .unl img{width:34px;height:34px;object-fit:contain;background:#f6efe1;border-radius:8px}
+.votes{display:flex;gap:4px;align-items:center;font-size:13px;color:var(--soft)}
+.votes i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 12px Fredoka;font-style:normal}
+.charter{display:grid;gap:6px;margin:6px 0 12px}
+.charter div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:14px}
+.econ{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 12px}
+.econ div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13px;color:var(--soft)}
+.econ b{display:block;font:600 16px Fredoka,sans-serif;color:var(--ink)}
+.trade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 12px}
+.trade .btn{font-size:14px;padding:8px 10px}
+.status{display:grid;gap:3px;margin:10px 0 0;font-size:14px}
+.status span{display:flex;justify-content:space-between;gap:8px}
+.status em{font-style:normal;font-weight:800}
 @media(max-height:640px){
 #top{gap:6px;padding-top:calc(env(safe-area-inset-top,0px) + 6px)}
 .city{padding:4px 6px 4px 12px}.city b{font-size:16px}.lvl{font-size:13px;padding:2px 8px}
@@ -216,12 +250,16 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
     <div id="banner" hidden></div>
   </header>
 
+  <button id="layersBtn" aria-label="Map layers" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
+  <div id="layersMenu" hidden><button data-ov="water">Water</button><button data-ov="power">Power</button><button data-ov="jobs">Jobs</button><button data-ov="traffic">Traffic</button><button data-ov="">Off</button></div>
+  <div id="legend" hidden></div>
   <div id="sheet" hidden></div>
   <div id="toast" hidden></div>
 
   <nav id="dock">
     <div id="dockIn">
       <section class="pane" id="p-build">
+        <div class="cats" id="cats"></div>
         <p class="hint" id="buildHint">Pick something, then tap the grass to build it.</p>
         <div class="tools" id="tools"></div>
       </section>
@@ -251,6 +289,12 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
         <div id="townStats"></div>
         <h3>Who's here</h3>
         <div class="rowb" id="townPeople"></div>
+        <h3>How the town runs</h3>
+        <div id="econ"></div>
+        <h3>Market</h3>
+        <div id="trade"></div>
+        <h3>Journal</h3>
+        <div id="journal"></div>
         <h3>Recent activity</h3>
         <div id="feed"></div>
         <h3>Keepsakes album</h3>
@@ -266,7 +310,7 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
       </section>
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" data-tab="build" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg>Build</button>
-        <button class="tab" role="tab" data-tab="goals" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></svg>Goals<span class="dot" id="goalDot" hidden></span></button>
+        <button class="tab" role="tab" data-tab="goals" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></svg>Council<span class="dot" id="goalDot" hidden></span></button>
         <button class="tab" role="tab" data-tab="puzzle" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="3.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="3.5"/><path d="m17 13 3.5 3.5L17 20l-3.5-3.5z"/></svg>Puzzle</button>
         <button class="tab" role="tab" data-tab="gifts" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="1"/><path d="M3 7h18v3H3zM12 7v13M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0"/></svg>Gifts<span class="dot" id="findDot" hidden></span></button>
         <button class="tab" role="tab" data-tab="town" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><circle cx="8.5" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M3 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5M14 15c3 0 6 1.5 6 4"/></svg>Town</button>
@@ -295,28 +339,47 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
 <script>
 {
 // ---------- constants ----------
-const N = 16;
+const N = 16;                         // the original clearing (0..15)
+const WMIN = -16, WMAX = 31, CH = 8;  // the whole 48x48 world, split into 8x8 regions
+const BUCKET = 10 * 60000;            // economy history is kept in 10-minute steps
+const D4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const START = {c:120, w:60, s:20, j:20};
 const RES = ['c','w','s','j'];
 const RNAME = {c:'coins', w:'wood', s:'stone', j:'joy'};
 const LEVELS = [{p:0,n:'Hamlet'},{p:16,n:'Village'},{p:40,n:'Town'},{p:80,n:'City'},{p:150,n:'Metropolis'}];
 const GIFT_COST = 10;
 const B = {
-  road:     {n:'Road', cost:{c:3}, rate:{}, lv:0},
-  house:    {n:'House', cost:{c:20,w:10}, rate:{c:4}, pop:4, lv:0, road:1},
-  lumber:   {n:'Lumber yard', cost:{c:25}, rate:{w:6}, lv:0, road:1},
-  park:     {n:'Park', cost:{c:15,w:5}, rate:{j:2}, lv:0},
-  tree:     {n:'Tree', cost:{c:2}, rate:{w:.3}, lv:0},
-  quarry:   {n:'Quarry', cost:{c:40,w:20}, rate:{s:4}, lv:1, road:1},
-  shop:     {n:'Shop', cost:{c:30,w:20,s:10}, rate:{c:10}, pop:2, lv:1, road:1},
-  apartment:{n:'Apartments', cost:{c:80,w:40,s:40}, rate:{c:14}, pop:16, lv:2, road:1},
-  fountain: {n:'Fountain', cost:{c:60,s:40}, rate:{j:5}, lv:2},
-  tower:    {n:'Clock tower', cost:{c:200,w:80,s:120}, rate:{c:20,j:10}, pop:6, lv:3, road:1},
-  windmill: {n:'Windmill', cost:{c:60,w:40}, rate:{w:10,c:2}, lv:1, bp:6, sp:1},
-  bakery:   {n:'Bakery', cost:{c:50,w:30,s:20}, rate:{c:14,j:2}, pop:2, lv:1, bp:8, road:1, sp:1},
-  lighthouse:{n:'Lighthouse', cost:{c:80,s:80}, rate:{c:10,j:6}, lv:2, bp:12, water:1, sp:1},
-  ferris:   {n:'Ferris wheel', cost:{c:120,w:60,s:60}, rate:{j:12,c:8}, lv:2, bp:16, road:1, sp:1},
-  castle:   {n:'Castle', cost:{c:300,w:150,s:200}, rate:{c:30,j:20}, pop:12, lv:3, bp:25, road:1, sp:1},
+  road:     {n:'Lane', cost:{c:3}, rate:{}, cat:'move', roadlike:1},
+  street:   {n:'Street', cost:{c:8,s:4}, rate:{}, cat:'move', roadlike:1, dec:['streets','pave']},
+  lookout:  {n:'Lookout', cost:{c:40,w:30}, rate:{}, cat:'move', road:1},
+  busstop:  {n:'Bus stop', cost:{c:30,s:10}, rate:{}, up:{c:1}, stop:'bus', range:4, cat:'move', nearStreet:1, dec:['transit','bus']},
+  tramstop: {n:'Tram stop', cost:{c:40,s:20}, rate:{}, up:{c:1}, stop:'tram', range:4, cat:'move', road:1, dec:['transit','tram']},
+  rail:     {n:'Railway', cost:{c:10,s:6}, rate:{}, cat:'move', raillike:1, dec:['transit','rail']},
+  station:  {n:'Station', cost:{c:120,w:40,s:60}, rate:{}, up:{c:2}, stop:'rail', range:6, cat:'move', nearRail:1, dec:['transit','rail']},
+  house:    {n:'House', cost:{c:20,w:10}, rate:{c:4}, pop:4, wNeed:1, cat:'home', road:1},
+  apartment:{n:'Apartments', cost:{c:80,w:40,s:40}, rate:{c:14}, pop:16, wNeed:4, pNeed:2, lv:2, cat:'home', road:1},
+  lumber:   {n:'Lumber yard', cost:{c:25}, rate:{w:6}, jobs:3, cat:'work', road:1},
+  quarry:   {n:'Quarry', cost:{c:40,w:20}, rate:{s:4}, jobs:4, lv:1, cat:'work', road:1},
+  shop:     {n:'Shop', cost:{c:30,w:20,s:10}, rate:{c:10}, pop:2, jobs:3, pNeed:1, lv:1, cat:'work', road:1},
+  workshop: {n:'Workshop', cost:{c:70,w:30,s:30}, rate:{c:18}, jobs:6, pNeed:3, hard:1, cat:'work', road:1, decAny:'power'},
+  docks:    {n:'Docks', cost:{c:60,w:50}, rate:{c:12}, jobs:4, near:'sea', cat:'work', road:1, dec:['trade','harbour']},
+  mine:     {n:'Mine', cost:{c:60,w:30}, rate:{s:8,c:2}, jobs:5, on:['h','r'], cat:'work', road:1, dec:['trade','highland']},
+  orchard:  {n:'Orchard', cost:{c:40,w:20}, rate:{c:5,j:2}, jobs:2, wNeed:2, cat:'work', dec:['trade','grove']},
+  well:     {n:'Well', cost:{c:20,s:10}, rate:{}, well:10, cat:'util', dec:['water','wells']},
+  pump:     {n:'Pump station', cost:{c:60,s:30}, rate:{}, wSup:40, up:{c:1}, near:'water', cat:'util', road:1, dec:['water','mains']},
+  watertower:{n:'Water tower', cost:{c:40,s:40}, rate:{}, wBoost:1, cat:'util', road:1, dec:['water','mains']},
+  turbine:  {n:'Wind turbine', cost:{c:50,s:20}, rate:{}, pSup:4, cat:'util', road:1, dec:['power','wind']},
+  watermill:{n:'Watermill', cost:{c:60,w:40}, rate:{}, pSup:6, near:'water', cat:'util', road:1, dec:['power','wind']},
+  coalplant:{n:'Coal plant', cost:{c:120,s:80}, rate:{}, pSup:30, up:{c:2,w:6}, pollute:3, cat:'util', road:1, dec:['power','coal']},
+  park:     {n:'Park', cost:{c:15,w:5}, rate:{j:2}, cat:'fun'},
+  tree:     {n:'Tree', cost:{c:2}, rate:{w:.3}, cat:'fun'},
+  fountain: {n:'Fountain', cost:{c:60,s:40}, rate:{j:5}, wNeed:2, lv:2, cat:'fun'},
+  tower:    {n:'Clock tower', cost:{c:200,w:80,s:120}, rate:{c:20,j:10}, pop:6, pNeed:1, lv:3, cat:'fun', road:1},
+  windmill: {n:'Windmill', cost:{c:60,w:40}, rate:{w:10,c:2}, jobs:2, lv:1, bp:6, sp:1, cat:'special'},
+  bakery:   {n:'Bakery', cost:{c:50,w:30,s:20}, rate:{c:14,j:2}, pop:2, jobs:4, wNeed:2, lv:1, bp:8, road:1, sp:1, cat:'special'},
+  lighthouse:{n:'Lighthouse', cost:{c:80,s:80}, rate:{c:10,j:6}, jobs:1, pNeed:1, lv:2, bp:12, near:'sea', sp:1, cat:'special', dec:['trade','harbour']},
+  ferris:   {n:'Ferris wheel', cost:{c:120,w:60,s:60}, rate:{j:12,c:8}, jobs:2, pNeed:4, lv:2, bp:16, road:1, sp:1, cat:'special', dec:['trade','grove']},
+  castle:   {n:'Castle', cost:{c:300,w:150,s:200}, rate:{c:30,j:20}, pop:12, wNeed:3, lv:3, bp:25, road:1, sp:1, cat:'special', dec:['trade','highland']},
   lot:      {n:'Cleared lot', cost:{}, rate:{}, lv:0},
   k_flowers:{n:'Flower bed', cost:{}, rate:{j:1}, keep:1},
   k_gnome:  {n:'Garden gnome', cost:{}, rate:{j:1}, keep:1},
@@ -326,15 +389,43 @@ const B = {
   k_snowman:{n:'Snowman', cost:{}, rate:{j:1}, keep:1},
 };
 const SPECIALS = ['windmill','bakery','lighthouse','ferris','castle'];
-const ORDER = ['road','house','lumber','park','tree','quarry','shop','apartment','fountain','tower', ...SPECIALS];
+const ORDER = ['road','street','lookout','busstop','tramstop','rail','station','house','apartment','lumber','quarry','shop','workshop','docks','mine','orchard','well','pump','watertower','turbine','watermill','coalplant','park','tree','fountain','tower', ...SPECIALS];
+const CATS = [['move','Getting around'],['home','Homes'],['work','Work'],['util','Utilities'],['fun','Parks & civic'],['special','Special']];
+const MOTIONS = [
+  {id:'trade', short:'what the town is known for', t:'What will our town be known for?', say:'Councillors, our scouts have seen what lies beyond the mist. It is time to choose what this town will be known for.', req:{pop:12, regions:1}, opts:[
+    {id:'harbour', n:'Harbour town', d:'Docks and fishing boats, better prices at market, and a lighthouse on the shore.', unl:['docks','lighthouse'], needT:['o','b'], needMsg:'No one has found the coast yet'},
+    {id:'highland', n:'Mining town', d:'Mines dug into the hills, cheap coal if we ever burn it, and a castle on the heights.', unl:['mine','castle'], needT:['h','r'], needMsg:'No one has found the highlands yet'},
+    {id:'grove', n:'Garden town', d:'Orchards, a Ferris wheel for visitors, and every park brings half as much joy again.', unl:['orchard','ferris']},
+  ]},
+  {id:'water', short:'water', t:'How will every home get water?', say:'Folk are tired of hauling buckets from the river. How shall we bring water to every home?', req:{pop:16}, opts:[
+    {id:'wells', n:'Village wells', d:'Cheap wells that serve buildings within 3 tiles. No power needed, but each well only stretches so far.', unl:['well']},
+    {id:'mains', n:'Water mains', d:'A pump by the river feeds pipes under your roads, reaching every building on that road network. Pumps run at half strength until the town has power.', unl:['pump','watertower']},
+  ]},
+  {id:'power', short:'power', t:'How shall we power the town?', say:'The workshops want electricity, and the apartments want lifts. What will power our town?', req:{pop:24, dec:'water'}, opts:[
+    {id:'wind', n:'Wind and water', d:'Turbines (twice as strong on hills) and watermills on the river. Clean, but it takes a lot of them.', unl:['turbine','watermill','workshop']},
+    {id:'coal', n:'Coal plant', d:'One plant powers a great deal, but it burns 6 wood a minute (2 in a mining town) and its smoke cuts taxes from homes within 3 tiles.', unl:['coalplant','workshop']},
+  ]},
+  {id:'streets', short:'the streets', t:'Should we pave the roads for cars?', say:'Merchants want paved streets so carts and cars can get through. Or do we stay a town people walk?', req:{pop:32, dec:'power'}, opts:[
+    {id:'pave', n:'Pave for cars', d:'Streets let people drive to any job on the same street network. Put too many cars on too few streets and traffic jams.', unl:['street']},
+    {id:'walk', n:'Stay walkable', d:'People walk 8 tiles to work instead of 6, and homes pay 10% more. Jobs still have to be near where people live.', unl:[]},
+  ]},
+  {id:'transit', short:'transport', t:'What public transport shall we build?', say:'The town has grown too big to cross on foot. What public transport shall we build?', req:{pop:56, dec:'streets'}, opts:[
+    {id:'bus', n:'Buses', d:'Bus stops along your streets. People near one stop can reach jobs near any other stop on the same streets.', unl:['busstop'], needDec:['streets','pave'], needMsg:'Buses need paved streets'},
+    {id:'tram', n:'Trams', d:'Tram stops on your lanes link everyone near a stop, with no cars at all.', unl:['tramstop'], needDec:['streets','walk'], needMsg:'Trams only suit a walkable town'},
+    {id:'rail', n:'Railway', d:'Track and stations reach 6 tiles around each stop, linking districts far apart. Expensive, but it carries everyone.', unl:['rail','station']},
+  ]},
+];
 const TK_MAX = 5, TK_MS = 8 * 60000;
 const NPCS = [
   {id:'maple', n:'Mayor Maple', role:'Mayor', col:'#7b5ea7', hat:'#2f2a3a', skin:'#f1c7a1', bye:'You two have built a town I am proud to be mayor of.', q:[
-    {id:'m1', t:'Lay 5 roads so folks can get around.', need:['road',5], r:{c:40}},
+    {id:'m1', t:'Lay 5 lanes so folks can get around.', need:['road',5], r:{c:40}},
     {id:'m2', t:'Make homes for 16 people.', need:['pop',16], r:{c:80,w:40}},
     {id:'m3', t:'Open a shop. Every town needs one.', need:['shop',1], r:{s:40,sp:2}},
     {id:'m4', t:'Grow into a proper Town of 40 people.', need:['pop',40], r:{c:200,sp:4}},
     {id:'m5', t:'Raise a clock tower so nobody is ever late.', need:['tower',1], r:{c:300,j:50}},
+    {id:'m6', t:'Explore 5 regions beyond the mist.', need:['regions',5], r:{c:250,sp:4}},
+    {id:'m7', t:'Bring running water to 12 homes.', need:['watered',12], r:{s:120,j:40}},
+    {id:'m8', t:'Generate 30 power for the town.', need:['power',30], r:{c:300,sp:5}},
   ]},
   {id:'pip', n:'Pip', role:'Baker', col:'#f2a33a', hat:'#ffffff', skin:'#e8b48c', bye:'Fresh bread every morning, thanks to you two.', q:[
     {id:'p1', t:'Win a round of Market Match for me.', need:['stars',1], r:{sp:2}},
@@ -356,9 +447,9 @@ const NPCS = [
     {id:'w2', t:'Dig a quarry.', need:['quarry',1], r:{c:50}},
     {id:'w3', t:'Bring 60 stone for the docks.', give:{s:60}, r:{c:150}},
     {id:'w4', t:'Earn the lighthouse blueprint.', need:['unl','lighthouse'], r:{sp:3}},
-    {id:'w5', t:'Build the lighthouse by the water.', need:['lighthouse',1], r:{c:200,j:40}},
-    {id:'w6', t:'Build a Ferris wheel for the visitors.', need:['ferris',1], r:{j:80}},
-    {id:'w7', t:'Build a castle fit for the two of you.', need:['castle',1], r:{c:500,sp:10}},
+    {id:'w5', t:'Give us a landmark ships can see: any special building.', need:['spec',1], r:{c:200,j:40}},
+    {id:'w6', t:'Send scouts past the mist three times.', need:['regions',3], r:{j:80}},
+    {id:'w7', t:'Settle four big questions in council.', need:['council',4], r:{c:500,sp:10}},
   ]},
 ];
 const MILES = [
@@ -366,6 +457,8 @@ const MILES = [
   ...[10,25,50].map((v, i) => ({id:'bld' + v, n:v + ' buildings', k:'bld', v, r:i ? {w:[0,80,160][i], s:[0,40,100][i]} : {w:30}})),
   ...[5,15,40].map((v, i) => ({id:'str' + v, n:v + ' puzzle stars', k:'stars', v, r:{sp:[2,4,8][i]}})),
   ...[1,5,10].map((v, i) => ({id:'fnd' + v, n:v + (v > 1 ? ' surprises' : ' surprise') + ' found', k:'found', v, r:{j:[15,40,80][i]}})),
+  ...[2,5,10].map((v, i) => ({id:'reg' + v, n:v + ' regions explored', k:'regions', v, r:{c:[60,150,300][i]}})),
+  ...[1,3,5].map((v, i) => ({id:'cnc' + v, n:v + (v > 1 ? ' council decisions' : ' council decision'), k:'council', v, r:{sp:[2,4,6][i]}})),
   ...[1,3,5].map((v, i) => ({id:'spc' + v, n:v + (v > 1 ? ' special buildings' : ' special building'), k:'spec', v, r:{c:[100,250,500][i]}})),
 ];
 const CLAIM = {};
@@ -396,6 +489,7 @@ const lvlOf = pop => { let i = 0; LEVELS.forEach((l, j) => { if (pop >= l.p) i =
 
 // ---------- state ----------
 const S = {
+  votes: new Map(), decisions: new Map(), exps: new Map(), open: new Set(), tabled: new Set(), cat: 'move',
   cid: 'home', uid: null, mode: 'local', store: null, room: null, user: null,
   tiles: new Map(), players: new Map(), gifts: new Map(), claims: new Map(), unlocks: new Map(), meta: {name:''}, giftSub: 'find', npcReady: new Set(),
   me: {banked:{c:0,w:0,s:0,j:0}, lastSeen:0, joined:0, sparks:0, stars:0, best:0, tk:TK_MAX, tkAt:0, runs:0}, meLoaded: false, prevSeen: 0,
@@ -403,11 +497,21 @@ const S = {
   tab: 'build', tool: null, hide: null, hideKeep: 'k_flowers', peers: [], lvl: -1,
   unsubs: [], pendingDemo: null, seenGift: new Map(),
 };
-let TER = [];
-const terr = (x, y) => (TER[y] && TER[y][x]) || 'g';
-const inGrid = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
+let TER = [], WT = new Map();
+const terr = (x, y) => (x >= 0 && y >= 0 && x < N && y < N) ? ((TER[y] && TER[y][x]) || 'g') : (x < WMIN || y < WMIN || x > WMAX || y > WMAX) ? 'o' : (WT.get(x + '_' + y) || 'g');
+const inGrid = (x, y) => x >= WMIN && y >= WMIN && x <= WMAX && y <= WMAX;
 const vOf = (x, y) => hashStr(S.cid + ':' + x + ',' + y) % 4;
-
+const ELEV = {h:.22, r:.38};
+const elev = t => ELEV[t] || 0;
+const chunkOf = (x, y) => [Math.floor(x / CH), Math.floor(y / CH)];
+const CMIN = Math.floor(WMIN / CH), CMAX = Math.floor(WMAX / CH);
+const isStartChunk = (cx, cy) => cx >= 0 && cx <= 1 && cy >= 0 && cy <= 1;
+const LANDN = new Map();
+function landCount(cx, cy) { const k = cx + '_' + cy; if (!LANDN.has(k)) { let n = 0; for (let y = cy * CH; y < cy * CH + CH; y++) for (let x = cx * CH; x < cx * CH + CH; x++) if (terr(x, y) !== 'o') n++; LANDN.set(k, n); } return LANDN.get(k); }
+const chunkOpen = (cx, cy) => isStartChunk(cx, cy) || S.open.has(cx + '_' + cy) || landCount(cx, cy) < 6;
+const revealed = (x, y) => chunkOpen(...chunkOf(x, y));
+const nearT = (x, y, ts) => D4.some(([a, b]) => ts.includes(terr(x + a, y + b)));
+const nearType = (x, y, ty) => D4.some(([a, b]) => S.tiles.get((x + a) + '_' + (y + b))?.t === ty);
 function makeTerrain(cid) {
   const r = rng(hashStr('terrain:' + cid));
   const T = Array.from({length:N}, () => Array(N).fill('g'));
@@ -427,22 +531,195 @@ function makeTerrain(cid) {
   for (let y = 6; y <= 9; y++) for (let x = 6; x <= 9; x++) if (T[y][x] === 'f') T[y][x] = 'g';
   return T;
 }
+// The wider world around the original clearing: four landscapes in a random order per town.
+function genWorld(cid) {
+  WT = new Map(); LANDN.clear();
+  const r = rng(hashStr('world:' + cid)), seed = hashStr(cid) % 997;
+  const sides = ['highland', 'marsh', 'coast', 'wild']; for (let i = 3; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [sides[i], sides[j]] = [sides[j], sides[i]]; }
+  const h1 = (x, y, s) => { const v = Math.sin(x * 12.9898 + y * 78.233 + s * 37.719) * 43758.5453; return v - Math.floor(v); };
+  const vn = (x, y, sc, s) => { const gx = x / sc, gy = y / sc, x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fy = gy - y0, sm = t => t * t * (3 - 2 * t);
+    const a = h1(x0, y0, s), b = h1(x0 + 1, y0, s), c = h1(x0, y0 + 1, s), d = h1(x0 + 1, y0 + 1, s); return a + (b - a) * sm(fx) + (c - a) * sm(fy) + (a - b - c + d) * sm(fx) * sm(fy); };
+  for (let y = WMIN; y <= WMAX; y++) for (let x = WMIN; x <= WMAX; x++) {
+    if (x >= 0 && y >= 0 && x < N && y < N) continue;
+    const n1 = vn(x, y, 4, seed), n2 = vn(x, y, 7, seed + 5), n3 = vn(x, y, 3, seed + 9);
+    const dx = x - 7.5, dy = y - 7.5, wob = (n2 - .5) * 8;
+    const side = Math.abs(dx) + wob > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy < 0 ? 0 : 2);
+    const biome = sides[side], edge = Math.min(x - WMIN, WMAX - x, y - WMIN, WMAX - y);
+    const along = [y - WMIN, WMAX - x, WMAX - y, x - WMIN][side];
+    let t = 'g';
+    if (biome === 'coast') t = along < 4 + n1 * 3 ? 'o' : along < 6 + n1 * 3 ? 'b' : n3 > .78 ? 'f' : 'g';
+    else if (biome === 'highland') t = n1 > .6 ? (n3 > .62 ? 'r' : 'h') : n1 > .44 ? 'h' : n3 > .72 ? 'f' : 'g';
+    else if (biome === 'marsh') t = n1 > .62 ? 'w' : n1 > .48 ? 'm' : n3 > .76 ? 'f' : 'g';
+    else t = n1 > .42 ? 'f' : n3 > .85 ? 'f' : 'g';
+    if (edge <= (n2 > .55 ? 2 : 1)) t = 'o';
+    WT.set(x + '_' + y, t);
+  }
+  // the river keeps going beyond the clearing, north and south, until it meets the sea
+  for (const [row, dir] of [[0, -1], [N - 1, 1]]) {
+    let rx = TER[row].findIndex(c => c === 'w'); if (rx < 0) continue;
+    for (let y = row + dir; y >= WMIN && y <= WMAX; y += dir) {
+      const m = r(); rx = clamp(rx + (m < .25 ? -1 : m > .75 ? 1 : 0), WMIN + 1, WMAX - 1);
+      const k = rx + '_' + y; if (WT.get(k) === 'o') break; WT.set(k, 'w');
+    }
+  }
+  // ruins: carved stones somewhere in the wild forest
+  const wi = sides.indexOf('wild'), off = 4 + Math.floor(r() * 8), depth = 8 + Math.floor(r() * 4);
+  const [rx0, ry0] = [[off, -depth], [N - 1 + depth, off], [off, N - 1 + depth], [-depth, off]][wi];
+  for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1]]) { const k = (rx0 + a) + '_' + (ry0 + b); if (WT.has(k) && WT.get(k) !== 'o') WT.set(k, 'x'); }
+}
+function compass(cx, cy) { const dx = cx - .5, dy = cy - .5, a = Math.atan2(dx, -dy) * 180 / Math.PI; return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][((Math.round(a / 45) % 8) + 8) % 8]; }
+function chunkReport(cx, cy) {
+  const n = {}; for (let y = cy * CH; y < cy * CH + CH; y++) for (let x = cx * CH; x < cx * CH + CH; x++) { const t = terr(x, y); n[t] = (n[t] || 0) + 1; }
+  const b = [];
+  if (n.x) b.push('Something odd: mossy carved stones, set in a pattern on purpose, long ago.');
+  if (n.o > 20) b.push('The land runs out into open sea.'); else if (n.o) b.push('You can hear the sea from here.');
+  if (n.b) b.push('A pale beach that would make a fine harbour.');
+  if (n.h > 10) b.push('Windswept hills, good for turbines.');
+  if (n.r) b.push('Bare rock faces that a mine could work.');
+  if (n.m > 6) b.push('Reedy marsh: slow going, but full of birds.');
+  if (n.w > 6) b.push('A still, cold lake.'); else if (n.w) b.push('The river winds through.');
+  if ((n.f || 0) > 24) b.push('Old, deep forest with plenty of wood.');
+  if (!b.length) b.push('Gentle open meadows, ready for building.');
+  return {dir:compass(cx, cy), text:b.slice(0, 3).join(' ')};
+}
 
 // ---------- economy (derived, deterministic) ----------
-function totals(t) {
-  const r = {...START}; let pop = 0; const rate = {c:0,w:0,s:0,j:0};
-  for (const tile of S.tiles.values()) {
-    const d = B[tile.t]; if (!d) continue;
-    const dt = Math.max(0, t - tile.at) / 60000;
-    for (const k of RES) { r[k] -= d.cost[k] || 0; r[k] += (d.rate[k] || 0) * dt; rate[k] += d.rate[k] || 0; }
-    if (tile.clr) r.w += 3;
-    pop += d.pop || 0;
+// Every rate in town comes from simulate(): water and power travel along the road network, workers walk
+// (or drive, or ride) to jobs, smoke and traffic cut output. Income over time is the sum of each 10-minute
+// step of history, so every player computes the same balance from the same shared documents.
+const softEff = r => .6 + .4 * r;
+function simulate(tm, dec, detail) {
+  const has = (m, c) => dec.get(m) === c, walkTown = has('streets', 'walk'), pave = has('streets', 'pave'), walkR = walkTown ? 8 : 6;
+  const T = [], at = new Map();
+  for (const [id, t] of tm) { const d = B[t.t]; if (!d) continue; const p = id.split('_'); const o = {id, x:+p[0], y:+p[1], t:t.t, d, off:!!t.off}; T.push(o); at.set(id, o); }
+  const get = (x, y) => at.get(x + '_' + y);
+  const comps = pred => { const c = new Map(), tiles = []; for (const o of T) if (pred(o) && !c.has(o.id)) { const n = tiles.length, list = [o]; c.set(o.id, n);
+    for (let i = 0; i < list.length; i++) { const a = list[i]; for (const [dx, dy] of D4) { const b = get(a.x + dx, a.y + dy); if (b && pred(b) && !c.has(b.id)) { c.set(b.id, n); list.push(b); } } } tiles.push(list); } return {c, tiles}; };
+  const road = comps(o => o.d.roadlike), street = comps(o => o.t === 'street'), rail = comps(o => o.d.raillike);
+  const adj = (o, net) => { const s = []; for (const [dx, dy] of D4) { const b = get(o.x + dx, o.y + dy); if (b && net.c.has(b.id)) { const k = net.c.get(b.id); if (!s.includes(k)) s.push(k); } } return s; };
+  const blds = T.filter(o => !o.d.roadlike && !o.d.raillike && !o.off), nR = road.tiles.length;
+  for (const o of blds) o.rc = adj(o, road);
+  // power travels along roads
+  const powerOn = dec.has('power'), pSup = new Float64Array(nR), pDem = new Float64Array(nR); let pMade = 0, pNeed = 0;
+  for (const o of blds) {
+    const s = o.t === 'turbine' && terr(o.x, o.y) === 'h' ? 8 : (o.d.pSup || 0);
+    if (s && o.rc.length) { pSup[o.rc[0]] += s; pMade += s; }
+    o.pn = o.d.pNeed || (o.t === 'pump' && powerOn ? 3 : 0); pNeed += o.pn;
+    if (o.pn && o.rc.length) pDem[o.rc[0]] += o.pn;
   }
+  for (const o of blds) o.pr = !o.pn ? 1 : (!powerOn || !o.rc.length) ? 0 : Math.max(...o.rc.map(k => pDem[k] ? Math.min(1, pSup[k] / pDem[k]) : 0));
+  // water: wells by distance, or mains along roads
+  const waterOn = dec.has('water'), mains = has('water', 'mains'), wSup = new Float64Array(nR), wDem = new Float64Array(nR), tw = new Float64Array(nR); let wMade = 0, wNeed = 0;
+  for (const o of blds) {
+    o.wn = o.d.wNeed || 0; wNeed += o.wn;
+    if (mains && o.rc.length) { if (o.d.wSup) wSup[o.rc[0]] += o.d.wSup * (powerOn ? o.pr : .5); if (o.d.wBoost) tw[o.rc[0]]++; if (o.wn) for (const k of o.rc) wDem[k] += o.wn / o.rc.length; }
+  }
+  for (let k = 0; k < nR; k++) { wSup[k] *= 1 + Math.min(2, tw[k]) * .5; wMade += wSup[k]; }
+  const wellGet = new Map();
+  if (has('water', 'wells')) for (const w of blds) if (w.d.well) {
+    const cov = blds.filter(o => o.wn && Math.max(Math.abs(o.x - w.x), Math.abs(o.y - w.y)) <= 3), dem = cov.reduce((a, o) => a + o.wn, 0), f = dem ? Math.min(1, w.d.well / dem) : 0;
+    for (const o of cov) wellGet.set(o.id, (wellGet.get(o.id) || 0) + o.wn * f); wMade += w.d.well;
+  }
+  for (const o of blds) {
+    if (!o.wn) { o.wr = 1; continue; }
+    let r = waterOn && wellGet.has(o.id) ? Math.min(1, wellGet.get(o.id) / o.wn) : 0;
+    if (mains) for (const k of o.rc) if (wDem[k]) r = Math.max(r, Math.min(1, wSup[k] / wDem[k]));
+    o.wr = waterOn ? r : 0;
+  }
+  const plants = blds.filter(o => o.d.pollute);
+  for (const o of blds) o.pol = plants.some(p => Math.max(Math.abs(p.x - o.x), Math.abs(p.y - o.y)) <= p.d.pollute);
+  // homes
+  let pop = 0; const homes = [];
+  for (const o of blds) if (o.d.pop) { o.popE = o.t === 'house' ? 4 + 2 * o.wr : o.d.pop * (o.wn ? softEff(o.wr) : 1) * (o.pn ? softEff(o.pr) : 1); pop += o.popE; homes.push(o); }
+  // public transport networks: a line needs at least two stops
+  const stops = []; for (const o of blds) if (o.d.stop) { const k = adj(o, o.d.stop === 'bus' ? street : o.d.stop === 'tram' ? road : rail); if (k.length) stops.push({o, nets:k.map(n => o.d.stop + n)}); }
+  const netCount = {}; for (const s of stops) for (const n of s.nets) netCount[n] = (netCount[n] || 0) + 1;
+  const reachNets = o => { const r = new Set(); for (const s of stops) if (Math.max(Math.abs(s.o.x - o.x), Math.abs(s.o.y - o.y)) <= s.o.d.range) for (const n of s.nets) if (netCount[n] >= 2) r.add(n); return r; };
+  // commuting: walk if close, else transit, else drive on a shared street network
+  const works = blds.filter(o => o.d.jobs), cell = new Map(), byNet = new Map(), bySc = new Map(), push = (m, k, v) => (m.get(k) || m.set(k, []).get(k)).push(v);
+  for (const w of works) { w.nets = reachNets(w); w.sc = pave ? adj(w, street) : []; w.recv = 0; w.car = 0; w.modes = {walk:0, transit:0, car:0}; push(cell, Math.floor(w.x / 8) + ',' + Math.floor(w.y / 8), w); for (const n of w.nets) push(byNet, n, w); for (const k of w.sc) push(bySc, k, w); }
+  const carFlow = new Float64Array(street.tiles.length), span = Math.ceil(walkR / 8);
+  for (const h of homes) {
+    const cand = new Map(), cx = Math.floor(h.x / 8), cy = Math.floor(h.y / 8);
+    for (let a = cx - span; a <= cx + span; a++) for (let b = cy - span; b <= cy + span; b++) for (const w of cell.get(a + ',' + b) || []) if (w !== h && Math.max(Math.abs(w.x - h.x), Math.abs(w.y - h.y)) <= walkR) cand.set(w, 'walk');
+    for (const n of reachNets(h)) for (const w of byNet.get(n) || []) if (!cand.has(w) && w !== h) cand.set(w, 'transit');
+    if (pave) for (const k of adj(h, street)) for (const w of bySc.get(k) || []) if (!cand.has(w) && w !== h) cand.set(w, k);
+    let J = 0; for (const w of cand.keys()) J += w.d.jobs; if (!J) continue;
+    for (const [w, m] of cand) { const f = h.popE * w.d.jobs / J; if (typeof m === 'number') { w.car += f; carFlow[m] += f; w.modes.car += f; } else { w.recv += f; w.modes[m] += f; } }
+  }
+  const cong = street.tiles.map((ts, k) => Math.max(1, carFlow[k] / (ts.length * 5)));
+  let jobs = 0, filled = 0;
+  for (const w of works) { const ce = w.sc.length ? Math.min(...w.sc.map(k => 1 / cong[k])) : 1; w.staffN = w.recv + w.car * ce; w.staff = Math.min(1, w.staffN / w.d.jobs); jobs += w.d.jobs; filled += Math.min(w.d.jobs, w.staffN); }
+  // output
+  const rate = {c:0, w:0, s:0, j:0};
+  for (const o of blds) {
+    let eff = o.d.jobs ? o.staff : 1;
+    if (o.t !== 'house') { if (o.wn) eff *= o.d.hard ? o.wr : softEff(o.wr); if (o.pn && o.t !== 'pump') eff *= o.d.hard ? o.pr : softEff(o.pr); }
+    const mult = o.t === 'house' ? (1 + .5 * o.wr) * (o.pol ? .7 : 1) * (walkTown ? 1.1 : 1) : eff * (o.d.pop && o.pol ? .7 : 1);
+    for (const k in o.d.rate) rate[k] += o.d.rate[k] * mult * (k === 'j' && o.t === 'park' && has('trade', 'grove') ? 1.5 : 1);
+    if (o.d.up) for (const k in o.d.up) rate[k] -= k === 'w' && o.t === 'coalplant' && has('trade', 'highland') ? 2 : o.d.up[k];
+    o.eff = o.t === 'house' ? 1 : eff; o.mult = mult;
+  }
+  if (!detail) return {rate, pop};
+  const info = new Map();
+  for (const o of blds) info.set(o.id, {eff:o.eff, mult:o.mult, wr:o.wn ? o.wr : null, pr:o.pn ? o.pr : null, staff:o.d.jobs ? o.staff : null, staffN:o.staffN || 0, modes:o.modes, pol:o.pol, popE:o.popE, nets:o.nets});
+  for (const o of T) if (o.off) info.set(o.id, {off:true});
+  const homesWatered = homes.filter(o => o.wn && o.wr >= .99).length;
+  return {rate, pop, info, sum:{pMade, pNeed, wMade, wNeed, jobs, filled, cong, carFlow, netCount, road, street, rail, pSup, pDem, wSup, wDem, homesWatered}};
+}
+const ENG = {groups:[], segs:[], epoch:0, cur:null};
+const decMap = () => new Map([...S.decisions].map(([m, d]) => [m, d.c]));
+function engineRecompute() {
+  const ep = ENG.epoch, evs = [];
+  for (const [id, t] of S.tiles) evs.push([Math.max(ep, Math.floor(t.at / BUCKET) * BUCKET), 'T' + id + ':' + t.t + ':' + (t.off ? 1 : 0), id, t]);
+  for (const [m, d] of S.decisions) evs.push([Math.max(ep, Math.floor(d.at / BUCKET) * BUCKET), 'D' + m + ':' + d.c, m, d]);
+  evs.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
+  const groups = [];
+  for (const e of evs) { const g = groups[groups.length - 1]; if (g && g.b === e[0]) { g.k += '|' + e[1]; g.e.push(e); } else groups.push({b:e[0], k:e[1], e:[e]}); }
+  let i = 0; const old = ENG.groups;
+  while (i < groups.length && i < old.length && groups[i].b === old[i].b && groups[i].k === old[i].k) i++;
+  const tm = new Map(), dm = new Map(), segs = ENG.segs.slice(0, i);
+  for (let g = 0; g < groups.length; g++) {
+    for (const e of groups[g].e) e[1][0] === 'T' ? tm.set(e[2], e[3]) : dm.set(e[2], e[3].c);
+    if (g >= i) segs[g] = {b:groups[g].b, rate:simulate(tm, dm).rate};
+  }
+  segs.length = groups.length;
+  ENG.groups = groups; ENG.segs = segs;
+  ENG.cur = simulate(S.tiles, decMap(), true);
+}
+function accrued(t) {
+  const r = {c:0, w:0, s:0, j:0}, ep = ENG.epoch;
+  if (ep > 1) for (const tile of S.tiles.values()) if (tile.at < ep) { const dt = (Math.min(ep, t) - tile.at) / 60000, fr = B[tile.t] ? B[tile.t].rate : {}; if (dt > 0) for (const k in fr) r[k] += fr[k] * dt; }
+  const sg = ENG.segs;
+  for (let i = 0; i < sg.length; i++) { const b = sg[i].b; if (b >= t) break; const e = i + 1 < sg.length ? Math.min(sg[i + 1].b, t) : t, dt = (e - b) / 60000; for (const k of RES) r[k] += sg[i].rate[k] * dt; }
+  return r;
+}
+function totals(t) {
+  const r = {...START}, a = accrued(t);
+  for (const k of RES) r[k] += a[k];
+  for (const tile of S.tiles.values()) { const d = B[tile.t]; if (!d) continue; for (const k of RES) r[k] -= d.cost[k] || 0; if (tile.clr) r.w += 3; }
   r.j -= GIFT_COST * S.gifts.size;
+  for (const e of S.exps.values()) { r.c -= 20 + (e.rush ? 40 : 0); r.w -= 10; }
   for (const id of S.claims.keys()) { const c = CLAIM[id]; if (c) for (const k of RES) r[k] += (c.r[k] || 0) - ((c.give && c.give[k]) || 0); }
   for (const [id, p] of S.players) if (id !== S.uid) for (const k of RES) r[k] += p.banked[k];
   for (const k of RES) r[k] += S.me.banked[k];
-  return {r, pop, rate};
+  const cur = ENG.cur || {rate:{c:0, w:0, s:0, j:0}, pop:0};
+  return {r, pop:Math.round(cur.pop), rate:cur.rate};
+}
+const docOf = t => { const d = {t:t.t, by:t.by, at:t.at}; if (t.clr) d.clr = 1; if (t.gift) d.gift = t.gift; if (t.off) d.off = 1; return d; };
+const normTile = d => ({t:d.t, by:String(d.by || ''), at:d.at, clr:d.clr ? 1 : 0, gift:d.gift ? String(d.gift) : '', off:d.off ? 1 : 0});
+// Change tiles and keep the shared balance continuous: the history is re-run with the new state, and whatever
+// that shifts is settled in the changing player's own ledger (plus any refund), so nobody's view jumps.
+function mutate(changes, refund) {
+  const before = accrued(now()), prev = changes.map(([id]) => [id, S.tiles.get(id)]), bank0 = {...S.me.banked};
+  for (const [id, d] of changes) d ? S.tiles.set(id, normTile(d)) : S.tiles.delete(id);
+  engineRecompute();
+  if (S.meLoaded) { const after = accrued(now()); for (const k of RES) S.me.banked[k] += before[k] - after[k] - (refund ? .5 * (refund[k] || 0) : 0); saveMe(); }
+  syncTiles(); refresh();
+  Promise.all(changes.map(([id, d]) => write('tiles', id, d, d ? undefined : 'del'))).catch(e => {
+    for (const [id, t] of prev) t ? S.tiles.set(id, t) : S.tiles.delete(id);
+    S.me.banked = bank0; saveMe(); engineRecompute(); syncTiles(); refresh(); writeFail(e);
+  });
 }
 function sparks() {
   let n = S.me.sparks;
@@ -488,9 +765,9 @@ function cloudStore(db, cid) {
 }
 function localStore(cid) {
   const key = 'ttt:' + cid; let data = null;
-  const load = () => { try { data = JSON.parse(localStorage.getItem(key)); } catch (e) {} data = data || {}; for (const c of ['tiles','players','gifts','claims','unlocks']) data[c] = data[c] || {}; data.meta = data.meta || {}; };
+  const load = () => { try { data = JSON.parse(localStorage.getItem(key)); } catch (e) {} data = data || {}; for (const c of ['tiles','players','gifts','claims','unlocks','votes','decisions','expeditions']) data[c] = data[c] || {}; data.meta = data.meta || {}; };
   load();
-  const subs = {tiles:[], players:[], gifts:[], claims:[], unlocks:[], meta:[]};
+  const subs = {tiles:[], players:[], gifts:[], claims:[], unlocks:[], votes:[], decisions:[], expeditions:[], meta:[]};
   let bc = null; try { bc = new BroadcastChannel(key); } catch (e) {}
   const emit = c => c === 'meta' ? subs.meta.forEach(f => f({...data.meta})) : subs[c].forEach(f => f(Object.entries(data[c]).map(([k, v]) => [k, JSON.parse(JSON.stringify(v))]), false));
   const save = c => { try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {} bc && bc.postMessage({c, v:data[c]}); emit(c); };
@@ -696,21 +973,33 @@ const BUILD = {
       .cone(.02, .1, '#ff8a3d', 0, .6, .1, {rx:Math.PI/2, mid:1}).cyl(.07, .07, .12, '#1f2d3d', 0, .66, 0).cyl(.1, .1, .015, '#1f2d3d', 0, .66, 0).box(.2, .03, .2, '#e8574a', 0, .5, 0, {sc:[1, 1, .9]}).geo();
   },
 };
-function roadGeo(mask, water) {
-  const m = M();
+function roadGeo(mask, water, kind) {
+  const m = M(), st = kind === 'street', ns = (mask & 5) && !(mask & 10);
   if (water) {
-    m.box(1, .05, .8, '#b98a5a', 0, -.02, 0, {ry: (mask & 5) && !(mask & 10) ? Math.PI/2 : 0});
-    const ns = (mask & 5) && !(mask & 10);
-    for (const s of [-1, 1]) m.box(ns ? .04 : 1, .12, ns ? 1 : .04, '#7a4a2c', ns ? s * .42 : 0, .03, ns ? 0 : s * .42);
+    m.box(1, .05, .8, st ? '#b8bec8' : '#b98a5a', 0, -.02, 0, {ry:ns ? Math.PI / 2 : 0});
+    for (const s of [-1, 1]) m.box(ns ? .04 : 1, .12, ns ? 1 : .04, st ? '#8e98a6' : '#7a4a2c', ns ? s * .42 : 0, .03, ns ? 0 : s * .42);
     return m.geo();
   }
-  m.box(1, .03, 1, '#5b6270', 0, 0, 0);
-  const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-  dirs.forEach(([dx, dz], i) => {
-    if (mask & (1 << i)) m.box(dx ? .36 : .05, .006, dz ? .36 : .05, '#f4f1e6', dx * .3, .03, dz * .3);
-    else m.box(dx ? .1 : 1, .05, dz ? .1 : 1, '#cfd3da', dx * .45, 0, dz * .45);
-  });
-  if (!mask) m.box(.12, .006, .12, '#f4f1e6', 0, .03, 0);
+  if (st) {
+    m.box(1, .03, 1, '#5b6270', 0, 0, 0);
+    D4.forEach(([dx, dz], i) => {
+      if (mask & (1 << i)) m.box(dx ? .36 : .05, .006, dz ? .36 : .05, '#f4f1e6', dx * .3, .03, dz * .3);
+      else m.box(dx ? .1 : 1, .05, dz ? .1 : 1, '#cfd3da', dx * .45, 0, dz * .45);
+    });
+    if (!mask) m.box(.12, .006, .12, '#f4f1e6', 0, .03, 0);
+    return m.geo();
+  }
+  m.box(.62, .025, .62, '#dcc79c', 0, 0, 0).box(.3, .008, .3, '#c9b285', 0, .025, 0);
+  D4.forEach(([dx, dz], i) => { if (mask & (1 << i)) m.box(dx ? .5 : .62, .025, dz ? .5 : .62, '#dcc79c', dx * .25, 0, dz * .25).box(dx ? .4 : .22, .008, dz ? .4 : .22, '#c9b285', dx * .3, .025, dz * .3); });
+  return m.geo();
+}
+function railGeo(mask, water) {
+  const m = M(); if (water) m.box(1, .05, .7, '#8e98a6', 0, -.02, 0); else m.box(.86, .03, .86, '#a39b8b', 0, 0, 0);
+  const arms = D4.filter((_, i) => mask & (1 << i)); if (!arms.length) arms.push([0, -1]); if (arms.length === 1) arms.push([-arms[0][0], -arms[0][1]]);
+  for (const [dx, dz] of arms) {
+    for (let i = 0; i < 3; i++) { const p = .08 + i * .15; m.box(dx ? .05 : .44, .03, dz ? .05 : .44, '#7a4a2c', dx * p, .03, dz * p); }
+    for (const s of [-.1, .1]) m.box(dx ? .5 : .03, .04, dz ? .5 : .03, '#6b7380', dx * .25 + (dz ? s : 0), .05, dz * .25 + (dx ? s : 0));
+  }
   return m.geo();
 }
 const giftGeo = (() => M().box(.3, .3, .3, '#ff6b9a', 0, 0, 0).box(.32, .31, .07, '#ffd34d', 0, 0, 0).box(.07, .31, .32, '#ffd34d', 0, 0, 0)
@@ -744,7 +1033,67 @@ Object.assign(BUILD, {
     return m.geo();
   },
 });
+Object.assign(BUILD, {
+  lookout() {
+    const m = M(); for (const [x, z] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) m.box(.05, .9, .05, '#8a5a3c', x, 0, z);
+    return m.box(.5, .05, .5, '#a8693a', 0, .9, 0).box(.5, .12, .03, '#a8693a', 0, .95, .24).box(.5, .12, .03, '#a8693a', 0, .95, -.24).box(.03, .12, .5, '#a8693a', .24, .95, 0).box(.03, .12, .5, '#a8693a', -.24, .95, 0)
+      .cone(.38, .3, '#e8574a', 0, 1.15, 0, {seg:4, ry:Math.PI / 4}).box(.012, .25, .012, '#5a3520', 0, 1.42, 0).box(.12, .07, .01, '#ffc23d', .06, 1.58, 0).box(.04, .95, .04, '#7a4a2c', .1, 0, .3, {rx:-.35}).geo();
+  },
+  well() {
+    return M().cyl(.2, .22, .2, '#b6bcc5', 0, 0, 0, {seg:10}).cyl(.15, .15, .21, '#4fb6e6', 0, 0, 0, {seg:10}).box(.04, .45, .04, '#7a4a2c', -.2, 0, 0).box(.04, .45, .04, '#7a4a2c', .2, 0, 0)
+      .prism(.5, .16, .36, '#a0522d', 0, .45, 0).cyl(.02, .02, .4, '#5a3520', 0, .38, 0, {rz:Math.PI / 2, mid:1}).box(.08, .08, .08, '#8a5a3c', 0, .24, 0).geo();
+  },
+  pump() {
+    return M().box(.56, .36, .46, '#c96f53', 0, 0, -.06).prism(.62, .18, .52, '#5b6270', 0, .36, -.06).box(.14, .22, .02, '#5a3520', .12, 0, .175).box(.12, .1, .02, '#9fd8ff', -.14, .18, .175)
+      .cyl(.05, .05, .5, '#8e98a6', -.3, .12, .05, {rz:Math.PI / 2, mid:1}).box(.1, .5, .1, '#a65e46', .18, .3, -.18).geo();
+  },
+  watertower() {
+    const m = M(); for (const [x, z] of [[-.16, -.16], [.16, -.16], [-.16, .16], [.16, .16]]) m.box(.04, .7, .04, '#8e98a6', x, 0, z);
+    return m.cyl(.26, .24, .32, '#d9e3ef', 0, .7, 0, {seg:12}).cone(.28, .16, '#3f7fd6', 0, 1.02, 0, {seg:12}).box(.4, .02, .02, '#8e98a6', 0, .35, .16).box(.4, .02, .02, '#8e98a6', 0, .35, -.16).geo();
+  },
+  turbine() { return M().box(.3, .04, .3, '#cfd6de', 0, 0, 0).cyl(.025, .05, 1.15, '#f4f6f9', 0, 0, 0, {seg:8}).box(.1, .1, .22, '#f4f6f9', 0, 1.1, 0).geo(); },
+  watermill() { return M().box(.5, .38, .44, '#e8dcc6', -.06, 0, -.04).prism(.56, .22, .5, '#7a4a2c', -.06, .38, -.04).box(.12, .2, .02, '#5a3520', .1, 0, .185).box(.1, .1, .02, '#9fd8ff', -.2, .2, .185).geo(); },
+  coalplant() {
+    return M().box(.9, .02, .9, '#8e8a83', 0, 0, 0).box(.6, .42, .44, '#9a6b5a', -.08, 0, .1).box(.64, .05, .48, '#5b6270', -.08, .42, .1).cyl(.08, .1, .95, '#b6bcc5', .28, 0, -.26, {seg:10})
+      .cyl(.07, .09, .8, '#b6bcc5', .06, 0, -.3, {seg:10}).cyl(.085, .085, .05, '#e8574a', .28, .85, -.26, {seg:10}).box(.3, .08, .2, '#2b2b2b', -.25, 0, -.3).box(.12, .2, .02, '#5a3520', -.2, 0, .325).geo();
+  },
+  workshop() {
+    const m = M().box(.8, .34, .6, '#d8cfc0', 0, 0, -.04);
+    for (let i = 0; i < 3; i++) m.prism(.6, .16, .26, '#7d8ba1', -.27 + i * .27, .34, -.04, {ry:Math.PI / 2});
+    return m.box(.2, .24, .02, '#5a3520', .2, 0, .265).box(.3, .1, .02, '#9fd8ff', -.15, .16, .265).cyl(.04, .04, .3, '#8e98a6', .3, .34, -.25).geo();
+  },
+  docks() {
+    const m = M().box(.6, .025, .9, '#b98a5a', 0, -.02, -.05);
+    for (const [x, z] of [[-.28, -.45], [.28, -.45], [-.28, .1], [.28, .1]]) m.cyl(.035, .035, .3, '#7a4a2c', x, -.25, z);
+    return m.box(.3, .22, .24, '#e8dcc6', 0, 0, .28).prism(.34, .12, .28, '#3f7fd6', 0, .22, .28).box(.28, .06, .12, '#e8574a', .05, 0, -.4).box(.02, .22, .02, '#fffaf0', .05, .06, -.4).box(.16, .1, .08, '#4fb6e6', -.15, .02, -.1).geo();
+  },
+  mine() {
+    return M().rock(.32, '#8e959f', 0, .05, -.12, {sc:[1.3, .8, 1]}).rock(.2, '#a3a8b0', .25, .05, .1).box(.24, .24, .06, '#2b2b2b', -.02, 0, .14).box(.3, .04, .08, '#7a4a2c', -.02, .24, .15)
+      .box(.04, .24, .06, '#7a4a2c', -.15, 0, .15).box(.04, .24, .06, '#7a4a2c', .11, 0, .15).box(.14, .08, .1, '#e8574a', -.02, .03, .36).box(.04, .012, .5, '#6b7380', -.02, 0, .3).geo();
+  },
+  orchard() {
+    const m = M().box(.9, .02, .9, '#7fd37b', 0, 0, 0);
+    for (const x of [-.25, .05, .32]) for (const z of [-.25, .08, .34]) m.cyl(.025, .03, .14, '#8a5a3c', x, 0, z).ball(.11, '#4caf50', x, .2, z, {d:1}).ball(.025, '#ef3e3e', x + .06, .22, z + .06).ball(.025, '#ef3e3e', x - .05, .25, z + .04);
+    return m.geo();
+  },
+  busstop() {
+    return M().box(.5, .02, .3, '#cfd3da', 0, 0, -.1).box(.44, .34, .03, '#9fd8ff', 0, 0, -.22).box(.5, .03, .3, '#3f7fd6', 0, .34, -.12).box(.03, .34, .03, '#5b6270', -.22, 0, 0).box(.03, .34, .03, '#5b6270', .22, 0, 0)
+      .box(.3, .04, .08, '#a8693a', 0, .12, -.16).box(.02, .5, .02, '#5b6270', .3, 0, .2).box(.12, .12, .02, '#ffc23d', .3, .42, .2).geo();
+  },
+  tramstop() {
+    return M().box(.8, .08, .36, '#cfd3da', 0, 0, -.1).box(.6, .03, .3, '#24a86e', 0, .4, -.12).box(.03, .4, .03, '#5b6270', -.26, .08, -.2).box(.03, .4, .03, '#5b6270', .26, .08, -.2)
+      .box(.02, .7, .02, '#5b6270', .36, 0, .25).box(.02, .02, .5, '#5b6270', .36, .68, 0).geo();
+  },
+  station() {
+    return M().box(.9, .06, .4, '#cfd3da', 0, 0, .25).box(.6, .4, .36, '#e8d5b5', 0, 0, -.17).prism(.66, .2, .42, '#a0522d', 0, .4, -.17).box(.7, .03, .3, '#7d8ba1', 0, .36, .25)
+      .box(.03, .3, .03, '#5b6270', -.3, .06, .36).box(.03, .3, .03, '#5b6270', .3, .06, .36).cyl(.07, .07, .02, '#fffaf0', 0, .3, .015, {rx:Math.PI / 2, mid:1}).box(.14, .22, .02, '#5a3520', .18, 0, .015).geo();
+  },
+});
+const SMOKE = new THREE.MeshLambertMaterial({color:'#d9dde3', transparent:true, opacity:.7, depthWrite:false});
+const smokeGeo = new THREE.IcosahedronGeometry(.07, 1);
 const SPIN = {
+  turbine: {p:[0, 1.15, .13], g:(() => { const m = M().ball(.04, '#f4f6f9', 0, 0, .01); for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3; m.box(.035, .42, .01, '#ffffff', Math.sin(a) * .21, Math.cos(a) * .21, 0, {mid:1, rz:-a}); } return m.geo(); })()},
+  watermill: {p:[-.06, .2, .26], g:(() => { const m = M().tor(.18, .02, '#7a4a2c', 0, 0, 0).cyl(.03, .03, .06, '#5a3520', 0, 0, 0, {mid:1, rx:Math.PI / 2}); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; m.box(.06, .2, .04, '#a8693a', Math.sin(a) * .17, Math.cos(a) * .17, 0, {mid:1, rz:-a}); } return m.geo(); })()},
   windmill: {p:[0, .66, .27], g:M().box(.05, .6, .012, '#fffaf0', 0, 0, 0, {mid:1}).box(.6, .05, .012, '#fffaf0', 0, 0, 0, {mid:1})
     .box(.1, .2, .01, '#e8dcc6', .05, .18, .01, {mid:1}).box(.1, .2, .01, '#e8dcc6', -.05, -.18, .01, {mid:1}).box(.2, .1, .01, '#e8dcc6', .18, -.05, .01, {mid:1}).box(.2, .1, .01, '#e8dcc6', -.18, .05, .01, {mid:1})
     .ball(.045, '#7a4a2c', 0, 0, .015).geo()},
@@ -752,6 +1101,7 @@ const SPIN = {
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; m.box(.016, .4, .016, '#e8574a', Math.sin(a) * .2, Math.cos(a) * .2, 0, {mid:1, rz:-a}).box(.09, .08, .1, ['#ff6b4a','#ffc23d','#2f8cff','#24a86e'][i % 4], Math.sin(a) * .4, Math.cos(a) * .4 - .03, 0, {mid:1}); }
     return m.geo(); })()},
 };
+function addSmoke(mesh) { for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(smokeGeo, SMOKE); p.userData.smoke = i / 4; mesh.add(p); } }
 function addSpin(mesh, t) { const sp = SPIN[t]; if (!sp) return; const ch = new THREE.Mesh(sp.g, MAT); ch.position.set(...sp.p); ch.castShadow = true; ch.userData.spin = 1; mesh.add(ch); }
 function npcGeo(n) {
   const m = M().cyl(.07, .11, .2, n.col, 0, 0, 0).ball(.075, n.skin, 0, .27, 0, {d:1}).ball(.012, '#1f2d3d', -.03, .28, .068).ball(.012, '#1f2d3d', .03, .28, .068)
@@ -765,38 +1115,66 @@ function npcGeo(n) {
 const GEO = new Map();
 function getGeo(t, v, mask, water) {
   const k = t + '|' + v + '|' + mask + '|' + water;
-  if (!GEO.has(k)) GEO.set(k, t === 'road' ? roadGeo(mask, water) : BUILD[t](v));
+  if (!GEO.has(k)) GEO.set(k, B[t] && B[t].roadlike ? roadGeo(mask, water, t) : t === 'rail' ? railGeo(mask, water) : BUILD[t](v));
   return GEO.get(k);
 }
 
 // terrain & island
-let ground = null; const wild = new Map();
+const COLT = {g:['#8fd16a','#89cb64','#94d470'], f:['#74b955','#6fb350','#79bd5a'], b:['#f0dba3','#ecd59a','#f3e0ab'], m:['#93ad5c','#8ca656','#98b262'], h:['#7cc35a','#77bd55','#81c75f'], r:['#a3a8b0','#9aa0a8','#a9aeb6'], x:['#9bc96f','#94c269','#a0cd74']};
+let ground = null, ocean = null; const decor = new Map(), mist = new Map(), fading = [];
 function buildTerrain() {
   if (ground) { scene.remove(ground); ground.geometry.dispose(); }
-  wild.forEach(w => { scene.remove(w); w.geometry.dispose(); }); wild.clear();
-  const m = M().box(N + .5, 1.6, N + .5, '#a6763f', N/2, -1.72, N/2).box(N + .5, .12, N + .5, '#5c9f45', N/2, -.24, N/2)
-    .box(N + .9, .3, N + .9, '#8b6240', N/2, -1.9, N/2);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+  decor.forEach(d => { scene.remove(d); d.geometry.dispose(); }); decor.clear();
+  mist.forEach(d => { scene.remove(d); d.geometry.dispose(); }); mist.clear();
+  const m = M();
+  for (let y = WMIN; y <= WMAX; y++) for (let x = WMIN; x <= WMAX; x++) {
     const t = terr(x, y), v = hashStr(x * 31 + ',' + y) % 3;
-    if (t === 'w') m.box(1, .1, 1, ['#4fb6e6','#56bdea','#4aafe0'][v], x + .5, -.2, y + .5);
-    else m.box(.96, .12, .96, t === 'f' ? ['#74b955','#6fb350','#79bd5a'][v] : ['#8fd16a','#89cb64','#94d470'][v], x + .5, -.12, y + .5);
+    if (t === 'o') m.box(1, .1, 1, ['#3f9fd8','#43a3dc','#3c9ad3'][v], x + .5, -.44, y + .5);
+    else if (t === 'w') m.box(1, .3, 1, ['#4fb6e6','#56bdea','#4aafe0'][v], x + .5, -.4, y + .5);
+    else { const e = elev(t); m.box(1, .3, 1, '#5c9f45', x + .5, -.55, y + .5).box(.96, .5 + e, .96, COLT[t][v], x + .5, -.5, y + .5); }
   }
   ground = new THREE.Mesh(m.geo(), MAT); ground.receiveShadow = true; scene.add(ground);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (terr(x, y) === 'f') {
-    const r = rng(hashStr(S.cid + 'w' + x + ',' + y)), t = M();
-    const n = 2 + Math.floor(r() * 2);
-    for (let i = 0; i < n; i++) (r() < .7 ? pine : roundTree)(t, -.28 + r() * .56, -.28 + r() * .56, .8 + r() * .6);
-    const w = new THREE.Mesh(t.geo(), MAT); w.position.set(x + .5, 0, y + .5); w.castShadow = true; scene.add(w); wild.set(x + '_' + y, w);
+  if (!ocean) { ocean = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshLambertMaterial({color:'#3f9fd8'})); ocean.rotation.x = -Math.PI / 2; ocean.position.set(8, -.37, 8); ocean.receiveShadow = true; scene.add(ocean); }
+  for (let cy = CMIN; cy <= CMAX; cy++) for (let cx = CMIN; cx <= CMAX; cx++) { buildDecor(cx, cy); if (!chunkOpen(cx, cy)) buildMist(cx, cy); }
+}
+function buildDecor(cx, cy) {
+  const k = cx + '_' + cy, old = decor.get(k); if (old) { scene.remove(old); old.geometry.dispose(); decor.delete(k); }
+  if (!chunkOpen(cx, cy)) return;
+  const m = M(); let any = false;
+  for (let y = cy * CH; y < cy * CH + CH; y++) for (let x = cx * CH; x < cx * CH + CH; x++) {
+    const t = terr(x, y); if (!'frmxh'.includes(t) || S.tiles.has(x + '_' + y)) continue;
+    const r = rng(hashStr(S.cid + 'w' + x + ',' + y)), e = elev(t), px = x + .5, pz = y + .5;
+    if (t === 'f') { const n = 2 + Math.floor(r() * 2); for (let i = 0; i < n; i++) (r() < .7 ? pine : roundTree)(m, px - .28 + r() * .56, pz - .28 + r() * .56, .8 + r() * .6); any = true; }
+    else if (t === 'r') { m.rock(.18 + r() * .1, '#8e959f', px - .15 + r() * .3, e + .05, pz - .15 + r() * .3).rock(.1, '#b6bcc5', px + .2, e + .03, pz - .2); any = true; }
+    else if (t === 'h' && r() < .25) { m.rock(.1, '#9aa1ab', px - .2 + r() * .4, e + .03, pz - .2 + r() * .4); any = true; }
+    else if (t === 'm') { for (let i = 0; i < 5; i++) m.box(.015, .14 + r() * .1, .015, '#5f7f3a', px - .35 + r() * .7, 0, pz - .35 + r() * .7); m.box(.4, .01, .3, '#6fa4b8', px - .1 + r() * .2, 0, pz - .1 + r() * .2); any = true; }
+    else if (t === 'x') { for (const [a, b, h] of [[-.22, -.2, .42], [.2, -.18, .36], [0, .22, .5]]) m.box(.12, h, .1, '#9da39a', px + a, 0, pz + b, {ry:r() * .6}).box(.13, .03, .11, '#6f9a52', px + a, h - .02, pz + b); any = true; }
+  }
+  if (!any) return;
+  const mesh = new THREE.Mesh(m.geo(), MAT); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); decor.set(k, mesh);
+}
+function buildMist(cx, cy) {
+  const k = cx + '_' + cy; if (mist.has(k)) return;
+  const r = rng(hashStr('mist' + k)), m = M().box(CH - .1, .95, CH - .1, '#ffffff', cx * CH + CH / 2, -.35, cy * CH + CH / 2);
+  for (let i = 0; i < 14; i++) m.ball(.9 + r() * .9, '#ffffff', cx * CH + 1 + r() * (CH - 2), .35 + r() * .45, cy * CH + 1 + r() * (CH - 2), {d:2});
+  const mesh = new THREE.Mesh(m.geo(), new THREE.MeshLambertMaterial({color:'#ffffff', emissive:'#c9d3db', transparent:true, opacity:.96}));
+  mesh.userData.ph = r() * 6; scene.add(mesh); mist.set(k, mesh);
+}
+function updateMist(animate) {
+  for (let cy = CMIN; cy <= CMAX; cy++) for (let cx = CMIN; cx <= CMAX; cx++) {
+    const k = cx + '_' + cy, open = chunkOpen(cx, cy), m = mist.get(k);
+    if (open && m) { mist.delete(k); if (animate) { m.userData.fade = performance.now(); fading.push(m); } else { scene.remove(m); m.geometry.dispose(); } buildDecor(cx, cy); }
+    else if (!open && !m) { buildMist(cx, cy); buildDecor(cx, cy); }
   }
 }
 const clouds = [];
 {
   const r = rng(42);
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 10; i++) {
     const m = M(); const n = 3 + Math.floor(r() * 3);
     for (let j = 0; j < n; j++) m.ball(.6 + r() * .5, '#ffffff', j * .7 - n * .35, r() * .3, r() * .5, {d:1});
     const c = new THREE.Mesh(m.geo(), new THREE.MeshLambertMaterial({vertexColors:true, transparent:true, opacity:.92}));
-    const side = i % 2 ? -1 : 1; c.position.set(r() * 40 - 12, -2.6 - r() * 2.2, N / 2 + side * (N / 2 + 2 + r() * 4)); c.userData.sp = .2 + r() * .3; scene.add(c); clouds.push(c);
+    c.position.set(r() * 90 - 37, 9 + r() * 4, r() * 70 - 27); c.userData.sp = .2 + r() * .3; scene.add(c); clouds.push(c);
   }
 }
 function frameMesh(color) {
@@ -810,49 +1188,125 @@ const hideMark = new THREE.Mesh(giftGeo, GIFTMAT); hideMark.visible = false; sce
 
 // ---------- tile sync ----------
 const objs = new Map(), giftMarks = new Map(), fresh = new Set();
-const isRoad = (x, y) => S.tiles.get(x + '_' + y)?.t === 'road';
-const roadMask = (x, y) => (isRoad(x, y-1) ? 1 : 0) | (isRoad(x+1, y) ? 2 : 0) | (isRoad(x, y+1) ? 4 : 0) | (isRoad(x-1, y) ? 8 : 0);
+const isRoad = (x, y) => { const t = S.tiles.get(x + '_' + y); return !!(t && B[t.t] && B[t.t].roadlike); };
+const isRail = (x, y) => S.tiles.get(x + '_' + y)?.t === 'rail';
+const maskOf = (x, y, f) => (f(x, y - 1) ? 1 : 0) | (f(x + 1, y) ? 2 : 0) | (f(x, y + 1) ? 4 : 0) | (f(x - 1, y) ? 8 : 0);
+const roadMask = (x, y) => maskOf(x, y, isRoad);
+const netType = ty => B[ty] && (B[ty].roadlike || B[ty].raillike);
+function geoFor(ty, x, y) { const w = terr(x, y) === 'w' ? 1 : 0; return B[ty].roadlike ? getGeo(ty, 0, roadMask(x, y), w) : ty === 'rail' ? getGeo(ty, 0, maskOf(x, y, isRail), w) : getGeo(ty, vOf(x, y), 0, 0); }
+function rotFor(ty, x, y) { if (netType(ty) || B[ty].keep || ty === 'lot') return 0; if (B[ty].nearRail) { for (const [i, [a, b]] of D4.entries()) if (isRail(x + a, y + b)) return [Math.PI, Math.PI / 2, 0, -Math.PI / 2][i]; } return faceRot(x, y); }
+const baseY = (x, y) => terr(x, y) === 'w' ? 0 : elev(terr(x, y));
 const hasRoad = (x, y) => roadMask(x, y) > 0;
 function faceRot(x, y) { if (isRoad(x, y+1)) return 0; if (isRoad(x+1, y)) return Math.PI/2; if (isRoad(x-1, y)) return -Math.PI/2; if (isRoad(x, y-1)) return Math.PI; return 0; }
 function syncTiles() {
-  const t0 = now();
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const id = x + '_' + y, t = S.tiles.get(id), o = objs.get(id);
+  const t0 = now(), dirty = new Set();
+  for (const id of new Set([...S.tiles.keys(), ...objs.keys()])) {
+    const [x, y] = id.split('_').map(Number), t = S.tiles.get(id), o = objs.get(id);
     let key = '';
-    if (t) { key = t.t + '|' + vOf(x, y); if (t.t === 'road') key += '|' + roadMask(x, y) + '|' + (terr(x, y) === 'w' ? 1 : 0); else if (!B[t.t].keep && t.t !== 'lot') key += '|' + faceRot(x, y); }
-    if ((o ? o.key : '') !== key) {
-      if (o) scene.remove(o.mesh);
-      if (key) {
-        const road = t.t === 'road';
-        const mesh = new THREE.Mesh(getGeo(t.t, vOf(x, y), road ? roadMask(x, y) : 0, road && terr(x, y) === 'w' ? 1 : 0), MAT);
-        mesh.position.set(x + .5, 0, y + .5); mesh.castShadow = !road; mesh.receiveShadow = true;
-        if (!road && !B[t.t].keep && t.t !== 'lot') mesh.rotation.y = faceRot(x, y);
-        if (t.t === 'k_balloon') mesh.userData.bob = Math.random() * 6;
-        addSpin(mesh, t.t);
-        scene.add(mesh);
-        const rec = {mesh, key};
-        const changedType = !o || o.key.split('|')[0] !== t.t;
-        if (changedType && (fresh.has(id) || (S.ready && t.at > t0 - 6000))) {
-          rec.pop = performance.now();
-          if (S.ready && t.by && t.by !== S.uid && !fresh.has(id) && t.t !== 'road') float(x, y, `<b style="color:${colOf(t.by)}">${esc(nm(t.by))}</b>&nbsp;built ${esc(B[t.t].n.toLowerCase())}`, 2600);
-        }
-        fresh.delete(id);
-        objs.set(id, rec);
-      } else objs.delete(id);
+    if (t) { key = t.t + '|' + vOf(x, y) + '|' + (B[t.t].roadlike ? roadMask(x, y) : t.t === 'rail' ? maskOf(x, y, isRail) : rotFor(t.t, x, y)) + '|' + (t.off ? 1 : 0); }
+    if ((o ? o.key : '') === key) continue;
+    if (!o !== !t || (o && o.key.split('|')[0] !== (t && t.t))) dirty.add(chunkOf(x, y).join('_'));
+    if (o) scene.remove(o.mesh);
+    if (!key) { objs.delete(id); continue; }
+    const net = netType(t.t);
+    const mesh = new THREE.Mesh(geoFor(t.t, x, y), MAT);
+    mesh.position.set(x + .5, baseY(x, y), y + .5); mesh.castShadow = !net; mesh.receiveShadow = true;
+    mesh.rotation.y = rotFor(t.t, x, y);
+    if (t.t === 'k_balloon') mesh.userData.bob = Math.random() * 6;
+    addSpin(mesh, t.t); if (t.t === 'coalplant' && !t.off) addSmoke(mesh);
+    mesh.userData.off = !!t.off;
+    scene.add(mesh);
+    const rec = {mesh, key};
+    if ((!o || o.key.split('|')[0] !== t.t) && (fresh.has(id) || (S.ready && t.at > t0 - 6000))) {
+      rec.pop = performance.now();
+      if (S.ready && t.by && t.by !== S.uid && !fresh.has(id) && !net) float(x, y, `<b style="color:${colOf(t.by)}">${esc(nm(t.by))}</b>&nbsp;built ${esc(B[t.t].n.toLowerCase())}`, 2600);
     }
-    const w = wild.get(id); if (w) w.visible = !t;
+    fresh.delete(id); objs.set(id, rec);
   }
-  syncGiftMarks();
+  for (const k of dirty) buildDecor(...k.split('_').map(Number));
+  syncGiftMarks(); syncVehicles(); if (OV.mode) buildOverlay();
 }
 function syncGiftMarks() {
   const want = new Set();
   for (const [id, g] of S.gifts) if (g.by === S.uid && !g.foundBy) {
     want.add(id);
     if (!giftMarks.has(id)) { const m = new THREE.Mesh(giftGeo, GIFTMAT); m.scale.setScalar(.8); scene.add(m); giftMarks.set(id, m); }
-    const t = S.tiles.get(g.x + '_' + g.y), h = t ? ({road:.05, lot:.05, park:.1}[t.t] ?? .75) : .05;
-    giftMarks.get(id).position.set(g.x + .5, h + (t && t.t === 'apartment' ? .8 : t && t.t === 'tower' ? 1.6 : 0), g.y + .5);
+    const t = S.tiles.get(g.x + '_' + g.y), h = t ? (netType(t.t) || t.t === 'lot' ? .05 : t.t === 'park' ? .1 : .75) : .05;
+    giftMarks.get(id).position.set(g.x + .5, baseY(g.x, g.y) + h + (t && t.t === 'apartment' ? .8 : t && (t.t === 'tower' || t.t === 'turbine' || t.t === 'lookout') ? 1.2 : 0), g.y + .5);
   }
   for (const [id, m] of giftMarks) if (!want.has(id)) { scene.remove(m); giftMarks.delete(id); }
+}
+
+// ---------- vehicles ----------
+const VEHGEO = {bus:M().box(.18, .14, .5, '#ffc23d', 0, .03, 0).box(.185, .05, .42, '#9fd8ff', 0, .11, .02).geo(),
+  tram:M().box(.17, .14, .62, '#24a86e', 0, .03, 0).box(.175, .05, .52, '#d9f1ff', 0, .11, 0).box(.02, .12, .02, '#2f3a4a', 0, .17, 0).geo(),
+  train:M().box(.2, .16, .4, '#e8574a', 0, .04, .24).box(.16, .1, .12, '#2f3a4a', 0, .2, .32).box(.2, .15, .38, '#3f7fd6', 0, .04, -.2).geo()};
+['#ff6b4a','#2f8cff','#ffc23d','#24a86e','#fffaf0','#a259ff'].forEach((c, i) => { VEHGEO['car' + i] = M().box(.15, .07, .27, c, 0, .03, 0).box(.12, .06, .13, '#d9f1ff', 0, .1, -.02).geo(); });
+const vehicles = []; let vehSig = '';
+function syncVehicles() {
+  const sum = ENG.cur && ENG.cur.sum; if (!sum) return;
+  const want = [];
+  sum.street.tiles.forEach((ts, k) => { if (ts.length >= 3) { const n = Math.min(10, Math.ceil((sum.carFlow[k] || 0) / 5)); for (let i = 0; i < n; i++) want.push(['car', ts]); } });
+  for (const [net, n] of Object.entries(sum.netCount)) if (n >= 2) { const kind = net.replace(/\d+$/, ''), k = +net.slice(kind.length), ts = (kind === 'bus' ? sum.street : kind === 'tram' ? sum.road : sum.rail).tiles[k]; if (ts && ts.length >= 2) want.push([kind === 'rail' ? 'train' : kind, ts]); }
+  const sig = want.map(w => w[0] + w[1].length + w[1][0].id).join(',');
+  if (sig === vehSig) return; vehSig = sig;
+  vehicles.forEach(v => scene.remove(v.mesh)); vehicles.length = 0;
+  want.forEach(([kind, ts], i) => {
+    const set = new Set(ts.map(o => o.id)), s = ts[Math.floor(Math.random() * ts.length)];
+    const mesh = new THREE.Mesh(kind === 'car' ? VEHGEO['car' + (i % 6)] : VEHGEO[kind], MAT); mesh.castShadow = true; scene.add(mesh);
+    vehicles.push({kind, set, cur:[s.x, s.y], prev:null, next:null, t:Math.random(), mesh, sp:kind === 'train' ? 1.5 : kind === 'car' ? 1.2 + Math.random() * .4 : .8});
+  });
+}
+function vehStep(v, dt) {
+  if (!v.next) {
+    const nb = D4.map(([a, b]) => [v.cur[0] + a, v.cur[1] + b]).filter(p => v.set.has(p[0] + '_' + p[1]));
+    const fw = nb.filter(p => !v.prev || p[0] !== v.prev[0] || p[1] !== v.prev[1]), c = fw.length ? fw : nb;
+    v.next = c.length ? c[Math.floor(Math.random() * c.length)] : v.cur;
+  }
+  v.t += dt * v.sp; if (v.t >= 1) { v.prev = v.cur; v.cur = v.next; v.next = null; v.t -= 1; return; }
+  const [x0, y0] = v.cur, [x1, y1] = v.next, dx = x1 - x0, dy = y1 - y0, lane = v.kind === 'train' ? 0 : .2;
+  v.mesh.position.set(x0 + dx * v.t + .5 - dy * lane, Math.max(baseY(x0, y0), baseY(x1, y1)) + .03, y0 + dy * v.t + .5 + dx * lane);
+  if (dx || dy) v.mesh.rotation.y = Math.atan2(dx, dy);
+}
+// ---------- map layers: water, power, jobs, traffic ----------
+const OV = {mode:null, mesh:null};
+const OVMAT = new THREE.MeshBasicMaterial({vertexColors:true, transparent:true, opacity:.75, depthTest:false, depthWrite:false});
+function buildOverlay() {
+  if (OV.mesh) { scene.remove(OV.mesh); OV.mesh.geometry.dispose(); OV.mesh = null; }
+  const lg = $('#legend');
+  if (!OV.mode || !ENG.cur) { lg.hidden = true; return; }
+  const {info, sum} = ENG.cur, m = M(), col = r => r >= .99 ? '#2fbf71' : r > .5 ? '#ffc23d' : r > 0 ? '#ff8a3d' : '#e5483b';
+  let n = 0; const sq = (x, y, c, s = .82) => { n++; m.box(s, .02, s, c, x + .5, baseY(x, y) + .05, y + .5); };
+  const mains = decided('water', 'mains');
+  for (const [id, t] of S.tiles) {
+    const [x, y] = id.split('_').map(Number), d = B[t.t], f = info.get(id) || {};
+    if (f.off) { sq(x, y, '#8e98a6'); continue; }
+    if (OV.mode === 'water') {
+      if (d.well) { for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (revealed(x + a, y + b)) sq(x + a, y + b, '#3fa9ff', .5); sq(x, y, '#1f6fd0'); }
+      else if (d.wSup || d.wBoost) sq(x, y, '#1f6fd0');
+      else if (f.wr != null) sq(x, y, col(f.wr));
+      else if (d.roadlike && mains) { const k = sum.road.c.get(id); sq(x, y, sum.wDem[k] ? col(Math.min(1, sum.wSup[k] / sum.wDem[k])) : sum.wSup[k] ? '#3fa9ff' : '#c9d1db', .5); }
+    } else if (OV.mode === 'power') {
+      if (d.pSup) sq(x, y, '#f2b500');
+      else if (f.pr != null) sq(x, y, col(f.pr));
+      else if (d.roadlike && S.decisions.has('power')) { const k = sum.road.c.get(id); sq(x, y, sum.pDem[k] ? col(Math.min(1, sum.pSup[k] / sum.pDem[k])) : sum.pSup[k] ? '#ffd23f' : '#c9d1db', .5); }
+    } else if (OV.mode === 'jobs') {
+      if (f.staff != null) sq(x, y, col(f.staff));
+      else if (d.pop) sq(x, y, '#7aa7ff');
+      else if (d.stop) sq(x, y, '#a259ff');
+    } else if (OV.mode === 'traffic') {
+      if (t.t === 'street') { const c = sum.cong[sum.street.c.get(id)]; sq(x, y, c <= 1.01 ? '#2fbf71' : c < 1.5 ? '#ffc23d' : '#e5483b', .7); }
+      else if (d.stop) { for (let a = -d.range; a <= d.range; a++) for (let b = -d.range; b <= d.range; b++) if (revealed(x + a, y + b)) sq(x + a, y + b, '#a259ff', .45); sq(x, y, '#6c2bd9'); }
+      else if (t.t === 'road' || t.t === 'rail') sq(x, y, '#c9d1db', .5);
+    }
+  }
+  if (n) { OV.mesh = new THREE.Mesh(m.geo(), OVMAT); OV.mesh.renderOrder = 10; scene.add(OV.mesh); }
+  const pc = (a, b) => b ? Math.round(Math.min(1, a / b) * 100) + '%' : '-';
+  lg.textContent = {water:`Water · ${Math.round(sum.wMade)} supplied for ${Math.round(sum.wNeed)} needed. Green has enough, red has none.`,
+    power:`Power · ${Math.round(sum.pMade)} made, ${Math.round(sum.pNeed)} needed (${pc(sum.pMade, sum.pNeed)}). It travels along roads.`,
+    jobs:`Jobs · ${Math.round(sum.filled)} of ${sum.jobs} filled by ${Math.round(sum.jobs ? ENG.cur.pop : 0)} residents. Blue are homes.`,
+    traffic:`Traffic · ${sum.street.tiles.length ? 'busiest streets at ' + Math.round(Math.max(...sum.cong.map((c, k) => (sum.carFlow[k] || 0) / (sum.street.tiles[k].length * 5))) * 100) + '% of capacity' : 'no paved streets yet'}. Purple shows stop coverage.`}[OV.mode];
+  lg.hidden = false;
 }
 
 // ---------- camera & input ----------
@@ -873,7 +1327,9 @@ function layout() {
   if (P.open) pzLayout();
 }
 function updCam() {
-  cam.dist = clamp(cam.dist, 7, 42); cam.tx = clamp(cam.tx, -1, N + 1); cam.tz = clamp(cam.tz, -1, N + 1);
+  cam.dist = clamp(cam.dist, 7, 70); cam.tx = clamp(cam.tx, WMIN, WMAX + 1); cam.tz = clamp(cam.tz, WMIN, WMAX + 1);
+  sun.position.set(cam.tx + 9, 20, cam.tz + 4); sun.target.position.set(cam.tx, 0, cam.tz); sun.target.updateMatrixWorld();
+  const sh = clamp(cam.dist * .55, 12, 30); Object.assign(sun.shadow.camera, {left:-sh, right:sh, top:sh, bottom:-sh}); sun.shadow.camera.updateProjectionMatrix();
   const s = Math.sin(cam.pol) * cam.dist;
   camera.position.set(cam.tx + s * Math.sin(cam.az), Math.cos(cam.pol) * cam.dist, cam.tz + s * Math.cos(cam.az));
   camera.lookAt(cam.tx, 0, cam.tz);
@@ -928,20 +1384,21 @@ function hover(px, py) {
   const [x, y] = tileAt(px, py);
   if (S.tab === 'build' && S.tool && S.tool !== 'bulldoze' && inGrid(x, y)) {
     const ok = !validate(x, y, S.tool);
-    ghost.geometry = getGeo(S.tool, vOf(x, y), S.tool === 'road' ? roadMask(x, y) : 0, S.tool === 'road' && terr(x, y) === 'w' ? 1 : 0);
-    ghost.position.set(x + .5, .01, y + .5); ghost.rotation.y = S.tool === 'road' ? 0 : faceRot(x, y);
+    ghost.geometry = geoFor(S.tool, x, y);
+    ghost.position.set(x + .5, baseY(x, y) + .01, y + .5); ghost.rotation.y = rotFor(S.tool, x, y);
     GHOST.color.set(ok ? '#ffffff' : '#ff6060'); ghost.visible = true;
   } else ghost.visible = false;
   if (inGrid(x, y)) sendPresence(x, y);
 }
 
 // ---------- actions ----------
-function setSel(x, y, color) { sel.visible = inGrid(x, y); sel.position.set(x + .5, .02, y + .5); sel.material.color.set(color || '#ff6b4a'); }
+function setSel(x, y, color) { sel.visible = inGrid(x, y); sel.position.set(x + .5, baseY(x, y) + .02, y + .5); sel.material.color.set(color || '#ff6b4a'); }
 function tapAt(px, py) {
   const [x, y] = tileAt(px, py);
   closeSheet();
   for (const o of npcs) { const [sx, sy, vis] = toScreen(o.x, .2, o.z); if (vis && Math.hypot(sx - px, sy - py) < Math.max(22, 340 / cam.dist)) return openNpc(o.n); }
   if (!inGrid(x, y)) { sel.visible = false; return; }
+  if (!revealed(x, y)) { sel.visible = false; return exploreSheet(x, y); }
   sendPresence(x, y);
   if (S.tab === 'find') return search(x, y);
   if (S.tab === 'hide') return pickHide(x, y);
@@ -950,40 +1407,49 @@ function tapAt(px, py) {
 }
 function validate(x, y, type) {
   const d = B[type], cur = S.tiles.get(x + '_' + y), ter = terr(x, y);
+  if (!inGrid(x, y) || ter === 'o') return "That's the open sea";
+  if (!revealed(x, y)) return 'Still hidden in the mist. Send a scout from a lookout first.';
+  if (!known(type)) return `The council hasn't approved ${d.n.toLowerCase()} for this town`;
   const {r, pop} = totals(now());
   if (d.lv > lvlOf(pop)) return `${d.n} unlocks when your town becomes a ${LEVELS[d.lv].n}`;
-  if (cur && cur.t !== 'lot') return 'occupied';
+  if (cur && !(cur.t === 'lot' || (type === 'street' && cur.t === 'road'))) return 'occupied';
   if (d.sp && !S.unlocks.has(type)) return `${d.n} needs its blueprint first. Earn sparks in Market Match.`;
-  if (ter === 'w' && type !== 'road') return 'Only roads can cross water. They turn into bridges.';
-  if (d.water && ![[0,1],[1,0],[0,-1],[-1,0]].some(([a, b]) => !inGrid(x + a, y + b) || terr(x + a, y + b) === 'w')) return `${d.n} must stand next to the river or the sea`;
-  if (d.road && !hasRoad(x, y)) return `${d.n} needs a road right next to it`;
+  if (ter === 'x') return 'Mossy old stones stand here, carved long ago. Best leave them be.';
+  if (ter === 'r' && !(d.on && d.on.includes('r'))) return 'Bare rock. Only a mine can work it.';
+  if (ter === 'w' && !netType(type)) return 'Only lanes, streets and railways can cross water';
+  if (ter === 'm' && !(netType(type) || type === 'park' || type === 'tree' || type === 'pump')) return 'Too boggy. Lay a lane across the marsh, or build on firmer ground.';
+  if (d.on && !d.on.includes(ter)) return `${d.n} has to be dug into the hills or rock`;
+  if (d.near === 'water' && !nearT(x, y, ['w'])) return `${d.n} has to stand by the river or a lake`;
+  if (d.near === 'sea' && !nearT(x, y, ['o', 'w'])) return `${d.n} has to stand at the water's edge`;
+  if (d.road && !hasRoad(x, y)) return `${d.n} needs a lane or street right next to it`;
+  if (d.nearStreet && !nearType(x, y, 'street')) return 'Bus stops go right next to a paved street';
+  if (d.nearRail && !nearType(x, y, 'rail')) return 'A station needs railway track right next to it';
   if (!canAfford(d.cost, r)) return 'Not enough ' + missing(d.cost, r);
   return '';
 }
 function tryBuild(x, y, type) {
   const id = x + '_' + y, cur = S.tiles.get(id);
-  if (cur && cur.t !== 'lot') return inspect(x, y);
+  if (cur && !(cur.t === 'lot' || (type === 'street' && cur.t === 'road'))) return inspect(x, y);
   if (!S.canWrite) return toast('This town is view only for you.');
   const why = validate(x, y, type);
   setSel(x, y, why ? '#e5483b' : '#ff6b4a');
   if (why) return toast(why);
   const clr = (cur && cur.clr) || (!cur && terr(x, y) === 'f') ? 1 : 0;
   const doc = {t:type, by:S.uid, at:now()}; if (clr) doc.clr = 1;
-  S.tiles.set(id, {...doc, clr, gift:''}); fresh.add(id); syncTiles(); refresh();
+  fresh.add(id); mutate([[id, doc]]);
   if (clr && !cur) float(x, y, '+3 ' + ICON.w + ' from clearing', 1800);
-  write('tiles', id, doc).catch(e => { if (S.tiles.get(id)?.at === doc.at) { cur ? S.tiles.set(id, cur) : S.tiles.delete(id); syncTiles(); refresh(); } writeFail(e); });
-  toast(`Built ${B[type].n.toLowerCase()}`, 'Undo', () => { const t = S.tiles.get(id); if (t && t.at === doc.at) demolish(id, true); });
+  toast(`Built ${B[type].n.toLowerCase()}`, 'Undo', () => { const t = S.tiles.get(id); if (t && t.at === doc.at && t.t === type) { if (cur) mutate([[id, docOf(cur)]]); else demolish(id, true); } });
 }
 function demolish(id, full) {
   const t = S.tiles.get(id); if (!t) return; const d = B[t.t]; if (d.keep) return;
   if (!full && !S.meLoaded) return toast('Still loading your town, try again in a moment.');
-  const before = {...S.me.banked};
-  if (S.meLoaded) { const dt = Math.max(0, now() - t.at) / 60000; for (const k of RES) S.me.banked[k] += (d.rate[k] || 0) * dt - (full ? 0 : .5) * (d.cost[k] || 0); saveMe(); }
-  let p;
-  if (t.clr && t.t !== 'lot') { const doc = {t:'lot', by:S.uid, at:now(), clr:1}; S.tiles.set(id, {...doc, gift:''}); p = write('tiles', id, doc); }
-  else { S.tiles.delete(id); p = write('tiles', id, null, 'del'); }
-  p.catch(e => { S.me.banked = before; S.tiles.set(id, t); saveMe(); syncTiles(); refresh(); writeFail(e); });
-  syncTiles(); refresh();
+  mutate([[id, t.clr && t.t !== 'lot' ? {t:'lot', by:S.uid, at:now(), clr:1} : null]], full ? null : d.cost);
+}
+function togglePause(id) {
+  const t = S.tiles.get(id); if (!t || !S.canWrite) return;
+  if (!S.meLoaded) return toast('Still loading your town, try again in a moment.');
+  mutate([[id, {...docOf(t), off:t.off ? 0 : 1}]]);
+  toast(t.off ? `${B[t.t].n} is running again` : `${B[t.t].n} paused: no output, no upkeep, no workers`);
 }
 function bulldoze(x, y) {
   const id = x + '_' + y, t = S.tiles.get(id);
@@ -996,29 +1462,138 @@ function bulldoze(x, y) {
 function inspect(x, y) {
   const id = x + '_' + y, t = S.tiles.get(id);
   setSel(x, y, '#ffffff');
-  if (!t) { const tr = terr(x, y); return toast(tr === 'w' ? 'River. Roads can bridge it.' : tr === 'f' ? 'Wild trees. Build here to clear them for +3 wood.' : 'Open grass, ready to build on.'); }
-  const d = B[t.t], dt = Math.max(0, now() - t.at) / 60000;
-  const made = RES.filter(k => d.rate[k]).map(k => `${ICON[k]}${fmt(d.rate[k] * dt)}`).join(' ');
-  const rate = RES.filter(k => d.rate[k]).map(k => `${ICON[k]}${d.rate[k]}/min`).join(' ');
-  const g = t.gift && S.gifts.get(t.gift);
+  if (!t) { const tr = terr(x, y); return toast({w:'Water. Lanes, streets and railways can bridge it.', f:'Wild trees. Build here to clear them for +3 wood.', h:'A windy hilltop. Turbines run twice as strong up here.', r:'Bare rock. Only a mine can work it.', m:'Marsh. Only lanes, parks and trees will hold.', b:'Sandy beach.', x:'Mossy carved stones. Who put them here, and why?'}[tr] || 'Open grass, ready to build on.'); }
+  const d = B[t.t], st = (ENG.cur && ENG.cur.info.get(id)) || {}, pct = v => Math.round(v * 100) + '%';
+  const now_ = RES.filter(k => d.rate[k]).map(k => `${ICON[k]}${(d.rate[k] * (st.mult ?? 1)).toFixed(1).replace('.0', '')}`).join(' ');
+  const g = t.gift && S.gifts.get(t.gift), lines = [];
+  if (st.off) lines.push(['Status', '<em>Paused</em>']);
+  if (now_) lines.push(['Making now', `<span class="rw">${now_}</span> /min`]);
+  if (d.up) lines.push(['Upkeep', `<span class="rw">${RES.filter(k => d.up[k]).map(k => `${ICON[k]}${k === 'w' && t.t === 'coalplant' && decided('trade', 'highland') ? 2 : d.up[k]}`).join(' ')}</span> /min`]);
+  if (d.pSup) lines.push(['Power made', String(t.t === 'turbine' && terr(x, y) === 'h' ? 8 : d.pSup)]);
+  if (d.wSup) lines.push(['Water pumped', `${d.wSup}${S.decisions.has('power') ? '' : ' at half strength (no power yet)'}`]);
+  if (d.well) lines.push(['Serves', 'buildings within 3 tiles']);
+  if (st.staff != null) { const md = st.modes || {}; lines.push(['Workers', `<em>${Math.min(d.jobs, st.staffN || 0).toFixed(1).replace('.0', '')} / ${d.jobs}</em>${['walk', 'transit', 'car'].filter(k => md[k] >= .1).map(k => ` · ${k === 'walk' ? 'on foot' : k === 'car' ? 'by car' : 'by transit'} ${md[k].toFixed(1)}`).join('')}`]); }
+  if (st.wr != null) lines.push(['Water', st.wr >= .99 ? '<em>✓ connected</em>' : S.decisions.has('water') ? `<em>${pct(st.wr)}</em>` : 'not decided yet']);
+  if (st.pr != null) lines.push(['Power', st.pr >= .99 ? '<em>✓ connected</em>' : S.decisions.has('power') ? `<em>${pct(st.pr)}</em>${st.pr ? ' · not enough made' : ' · no powered road reaches it'}` : 'not decided yet']);
+  if (st.wr != null && S.decisions.has('water') && st.wr < .01) lines.push(['', decided('water', 'wells') ? 'no well within 3 tiles' : 'no piped road reaches it']);
+  if (st.pol) lines.push(['Smoke', 'from the coal plant · 30% less tax']);
+  if (d.pop) lines.push(['Residents', String(Math.round(st.popE ?? d.pop))]);
+  if (d.stop) lines.push(['Reach', `${d.range} tiles around the stop`]);
+  const canPause = !netType(t.t) && !d.keep && t.t !== 'lot' && (d.jobs || d.up || d.pSup || d.wSup || d.well) && S.canWrite;
   const sh = $('#sheet');
   sh.innerHTML = `<div class="top"><img alt="" src="${THUMB[t.t] || ''}"><div><h3 style="margin:0">${esc(d.n)}</h3>
     <div class="hint" style="margin:0">${d.keep ? 'A gift from' : 'Built by'} <b style="color:${colOf(t.by)}">${esc(nm(t.by))}</b> · ${ago(t.at)}</div></div><button class="x" id="shx" aria-label="Close">×</button></div>
     ${g && g.msg ? `<blockquote style="margin:10px 0 0;font-weight:700"></blockquote>` : ''}
-    ${rate ? `<p class="hint cost" style="margin:10px 0 0;justify-content:flex-start;font-size:14px">Makes ${rate} · so far ${made}</p>` : ''}
-    ${d.pop ? `<p class="hint" style="margin:4px 0 0">Home to ${d.pop} people</p>` : ''}
-    ${!d.keep && t.t !== 'lot' && S.canWrite ? `<div class="rowb" style="margin:12px 0 0"><button class="btn alt" id="shd">Clear it (half the cost back)</button></div>` : ''}`;
+    ${lines.length ? `<div class="status">${lines.map(([a, b]) => `<span><span>${a}</span><span>${b}</span></span>`).join('')}</div>` : ''}
+    ${!d.keep && t.t !== 'lot' && S.canWrite ? `<div class="rowb" style="margin:12px 0 0">${canPause ? `<button class="btn alt" id="shp">${t.off ? 'Resume' : 'Pause'}</button>` : ''}${t.t === 'lookout' ? '<button class="btn alt" id="shs">Send a scout</button>' : ''}<button class="btn alt" id="shd">Clear (½ back)</button></div>` : ''}`;
   if (g && g.msg) sh.querySelector('blockquote').textContent = '“' + g.msg + '”';
   sh.hidden = false; placeFloating();
   $('#shx').onclick = closeSheet;
   const dbtn = $('#shd'); if (dbtn) dbtn.onclick = () => { closeSheet(); sel.visible = false; demolish(id, false); };
+  const pb = $('#shp'); if (pb) pb.onclick = () => { closeSheet(); togglePause(id); };
+  const sb = $('#shs'); if (sb) sb.onclick = () => { closeSheet(); toast('Tap the mist next to your land to choose where the scout goes'); };
+}
+// ---------- exploring the mist ----------
+const scoutMins = (cx, cy) => 8 + 4 * Math.max(cx < 0 ? -cx : cx > 1 ? cx - 1 : 0, cy < 0 ? -cy : cy > 1 ? cy - 1 : 0);
+const activeScouts = () => [...S.exps.values()].filter(e => e.eta > now()).length;
+const lookouts = () => [...S.tiles.values()].filter(t => t.t === 'lookout' && !t.off).length;
+function exploreSheet(x, y) {
+  const [cx, cy] = chunkOf(x, y), k = cx + '_' + cy, e = S.exps.get(k), sh = $('#sheet');
+  const next = D4.some(([a, b]) => chunkOpen(cx + a, cy + b)), mins = scoutMins(cx, cy), {r} = totals(now());
+  let body, btn = '';
+  if (e) { body = `A scout is on the way. Back in about <b>${Math.max(1, Math.ceil((e.eta - now()) / 60000))} min</b>.`; btn = `<button class="btn alt" id="exr">Hurry them back (40 coins)</button>`; }
+  else if (!next) body = 'Too far to reach yet. Explore the land next to it first.';
+  else if (!lookouts()) body = 'You need a <b>Lookout</b> before you can send scouts. Build one beside a lane (Getting around).';
+  else if (activeScouts() >= lookouts()) body = 'Every lookout already has a scout out. Wait for one to return, or build another lookout.';
+  else { body = `Send a scout to the <b>${compass(cx, cy)}</b>. They'll be back in about <b>${mins} minutes</b>, even if you close the game.`; btn = `<button class="btn" id="exg"${canAfford({c:20, w:10}, r) ? '' : ' disabled'}>Send a scout · <span class="rw" style="font-size:15px">${ICON.c}20 ${ICON.w}10</span></button>`; }
+  sh.innerHTML = `<div class="top" style="grid-template-columns:1fr auto"><div><h3 style="margin:0">Beyond the mist</h3><div class="hint" style="margin:0">Unexplored land</div></div><button class="x" id="shx" aria-label="Close">×</button></div><p class="say" style="font-weight:600">${body}</p>${btn ? `<div class="rowb" style="margin:0">${btn}</div>` : ''}`;
+  sh.hidden = false; placeFloating(); $('#shx').onclick = closeSheet;
+  const g = $('#exg'); if (g) g.onclick = () => sendScout(cx, cy);
+  const hr = $('#exr'); if (hr) hr.onclick = () => rushScout(k);
+}
+function sendScout(cx, cy) {
+  if (!S.canWrite) return toast('This town is view only for you.');
+  const k = cx + '_' + cy; if (S.exps.has(k)) return;
+  if (!lookouts() || activeScouts() >= lookouts()) return toast('Every lookout already has a scout out');
+  if (!canAfford({c:20, w:10}, totals(now()).r)) return toast('A scout needs 20 coins and 10 wood');
+  const doc = {by:S.uid, at:now(), eta:now() + scoutMins(cx, cy) * 60000, rush:0};
+  S.exps.set(k, {...doc, k}); write('expeditions', k, doc).catch(e => { S.exps.delete(k); refresh(); writeFail(e); });
+  closeSheet(); toast(`Scout sent ${compass(cx, cy)}. Back in ${scoutMins(cx, cy)} minutes.`); refresh();
+}
+function rushScout(k) {
+  const e = S.exps.get(k); if (!e || e.eta <= now()) return; const {r} = totals(now());
+  if (r.c < 40) return toast('Not enough coins');
+  Object.assign(e, {eta:now(), rush:1}); write('expeditions', k, {eta:e.eta, rush:1}, 'upd').catch(writeFail);
+  closeSheet(); updateOpen(); refresh();
+}
+function updateOpen(initial) {
+  const s = new Set(); for (const [k, e] of S.exps) if (e.eta <= now()) s.add(k);
+  const added = [...s].filter(k => !S.open.has(k)); const changed = added.length || s.size !== S.open.size;
+  S.open = s;
+  if (!changed) return;
+  updateMist(!initial && S.ready);
+  if (!initial && S.ready) for (const k of added) { const [cx, cy] = k.split('_').map(Number), rp = chunkReport(cx, cy); toast(`Scout's report from the ${rp.dir}: ${rp.text}`); }
+  refresh();
+}
+// ---------- the council ----------
+const decided = (m, c) => S.decisions.has(m) && S.decisions.get(m).c === c;
+function known(ty) { const d = B[ty]; if (!d) return false; if (d.dec) return decided(d.dec[0], d.dec[1]); if (d.decAny) return S.decisions.has(d.decAny); return true; }
+function councillors() {
+  const live = new Set(S.peers.map(p => p.by)), ids = new Set([S.uid]);
+  for (const [id, p] of S.players) if (live.has(id) || now() - (p.lastSeen || p.joined || now()) < 14 * 86400000) ids.add(id);
+  return [...ids];
+}
+const seenT = new Set();
+function terrainSeen(ts) { const k = ts.join(''); if (seenT.has(k + S.open.size)) return true; for (let y = WMIN; y <= WMAX; y++) for (let x = WMIN; x <= WMAX; x++) if (ts.includes(terr(x, y)) && revealed(x, y)) { seenT.add(k + S.open.size); return true; } return false; }
+function optBlock(o) { if (o.needT && !terrainSeen(o.needT)) return o.needMsg; if (o.needDec && !decided(...o.needDec)) return o.needMsg; return ''; }
+function motionReady(m, pop) { const q = m.req; if (q.pop && pop < q.pop) return false; if (q.regions && S.open.size < q.regions) return false; if (q.dec && !S.decisions.has(q.dec)) return false; return true; }
+function motionNeeds(m, pop) { const q = m.req, out = []; if (q.pop && pop < q.pop) out.push(`${q.pop} residents (you have ${pop})`); if (q.regions && S.open.size < q.regions) out.push('a scout to explore beyond the mist'); if (q.dec && !S.decisions.has(q.dec)) out.push(`a decision on ${MOTIONS.find(x => x.id === q.dec).short}`); return out.join(', '); }
+function tally(mid) { const cs = new Set(councillors()), t = {}; for (const v of S.votes.values()) if (v.m === mid && cs.has(v.by)) (t[v.c] = t[v.c] || []).push(v.by); return t; }
+function myVote(mid) { const v = S.votes.get(mid + '~' + S.uid); return v ? v.c : ''; }
+function openMotions() { const pop = totals(now()).pop; return MOTIONS.filter(m => !S.decisions.has(m.id) && motionReady(m, pop)); }
+function castVote(mid, c) {
+  if (!S.canWrite) return toast('This town is view only for you.');
+  const m = MOTIONS.find(x => x.id === mid), o = m && m.opts.find(x => x.id === c); if (!o || S.decisions.has(mid)) return;
+  const why = optBlock(o); if (why) return toast(why);
+  const id = mid + '~' + S.uid, doc = {m:mid, c, by:S.uid, at:now()};
+  S.votes.set(id, doc); write('votes', id, doc).catch(writeFail);
+  if (!checkMajority(mid)) toast(`Your vote is in: ${o.n}. ${councillors().length > 1 ? 'Waiting for the rest of the council.' : ''}`);
+  refresh();
+}
+function checkMajority(mid) {
+  if (!S.ready || S.decisions.has(mid) || !S.canWrite) return false;
+  const m = MOTIONS.find(x => x.id === mid); if (!m || !motionReady(m, totals(now()).pop)) return false;
+  const need = Math.floor(councillors().length / 2) + 1, t = tally(mid);
+  for (const o of m.opts) if ((t[o.id] || []).length >= need && !optBlock(o)) {
+    const doc = {c:o.id, at:now(), by:S.uid};
+    S.decisions.set(mid, doc); write('decisions', mid, doc).catch(writeFail);
+    engineRecompute(); syncTiles(); confetti();
+    toast(`The council has decided: ${o.n}. ${o.unl.length ? 'New buildings are in Build.' : ''}`);
+    refresh(); return true;
+  }
+  return false;
+}
+function renderCouncil(pop) {
+  const cs = councillors(), need = Math.floor(cs.length / 2) + 1;
+  const open = MOTIONS.filter(m => !S.decisions.has(m.id) && motionReady(m, pop));
+  const desk = MOTIONS.filter(m => !S.decisions.has(m.id) && !motionReady(m, pop)).slice(0, 2);
+  const done = MOTIONS.filter(m => S.decisions.has(m.id));
+  const av = id => `<i style="background:${colOf(id)}" title="${esc(nm(id))}">${esc((id === S.uid ? 'Y' : nm(id)).slice(0, 1).toUpperCase())}</i>`;
+  return `<p class="hint">You ${cs.length > 1 ? `and ${cs.length - 1} other councillor${cs.length > 2 ? 's' : ''} ` : ''}sit on the town council. Mayor Maple tables the big questions; <b>${need} of ${cs.length}</b> votes carry a motion, and <b>every decision is permanent</b>.</p>
+    ${open.map(m => { const t = tally(m.id), mine = myVote(m.id); return `<div class="motion"><div class="who"><img alt="" src="${THUMB.npc_maple}"><div><b class="d" style="font-size:17px">${esc(m.t)}</b><div class="hint" style="margin:0">Mayor Maple: “${esc(m.say)}”</div></div></div>
+      <div class="opts">${m.opts.map(o => { const why = optBlock(o), vs = t[o.id] || []; return `<div class="opt${mine === o.id ? ' mine' : ''}${why ? ' no' : ''}"><div class="row"><b>${esc(o.n)}</b><span class="votes">${vs.map(av).join('')}${vs.length ? ` ${vs.length}/${need}` : ''}</span></div><div class="hint" style="margin:0">${esc(o.d)}</div>
+        <div class="row"><span class="unl">${o.unl.map(u => `<img alt="${esc(B[u].n)}" title="${esc(B[u].n)}" src="${THUMB[u]}">`).join('')}</span>${why ? `<span class="hint" style="margin:0">${esc(why)}</span>` : mine === o.id ? '<span class="ok">Your vote</span>' : `<button class="btn${mine ? ' alt' : ''}" data-vote="${m.id}:${o.id}" style="padding:8px 14px;min-height:40px">${mine ? 'Change vote' : 'Vote'}</button>`}</div></div>`; }).join('')}</div></div>`; }).join('')}
+    ${desk.length ? `<h3>On the Mayor's desk</h3><div class="charter">${desk.map(m => `<div><b>${esc(m.t)}</b><br><span class="hint" style="margin:0">Comes to a vote once you have ${esc(motionNeeds(m, pop))}.</span></div>`).join('')}</div>` : ''}
+    ${done.length ? `<h3>Town charter</h3><div class="charter">${done.map(m => { const d = S.decisions.get(m.id), o = m.opts.find(x => x.id === d.c); return `<div><b>${esc(o ? o.n : d.c)}</b> · ${esc(m.t)}<br><span class="hint" style="margin:0">Decided ${ago(d.at)}</span></div>`; }).join('')}</div>` : ''}
+    <h3>Villagers</h3>`;
 }
 function closeSheet() { $('#sheet').hidden = true; }
 
 // surprises
 const giftsForMe = () => [...S.gifts.values()].filter(g => g.by !== S.uid && !g.foundBy);
 function pickHide(x, y) {
-  if (terr(x, y) === 'w') return toast("It'd float away. Pick a spot on land.");
+  if (!revealed(x, y)) return toast('You can only hide things on land you have explored');
+  if ('wo'.includes(terr(x, y))) return toast("It'd float away. Pick a spot on land.");
   if ([...S.gifts.values()].some(g => !g.foundBy && g.x === x && g.y === y)) return toast('Something is already hidden here');
   S.hide = {x, y}; setSel(x, y, '#ff5f8a');
   const t = S.tiles.get(x + '_' + y);
@@ -1084,8 +1659,8 @@ function onPeers(ch) {
     if (!pm) { pm = {mesh:frameMesh(colOf(p.by)), el:document.createElement('div')}; pm.el.className = 'tag'; $('#fx').appendChild(pm.el); peerMarks.set(p.peer, pm); }
     const c = colOf(p.by); pm.mesh.material.color.set(c); pm.el.style.background = c; pm.el.style.borderTopColor = c;
     pm.el.textContent = nm(p.by) + (p.presence.m === 'find' ? ' is searching' : p.presence.m === 'hide' ? ' is hiding something' : p.presence.m === 'puzzle' ? ' is playing Market Match' : '');
-    pm.x = clamp(+p.presence.x, 0, N - 1); pm.y = clamp(+p.presence.y, 0, N - 1); pm.by = p.by;
-    pm.mesh.position.set(pm.x + .5, .03, pm.y + .5); pm.mesh.visible = true;
+    pm.x = clamp(+p.presence.x, WMIN, WMAX); pm.y = clamp(+p.presence.y, WMIN, WMAX); pm.by = p.by;
+    pm.mesh.position.set(pm.x + .5, baseY(pm.x, pm.y) + .03, pm.y + .5); pm.mesh.visible = true;
   }
   for (const [k, pm] of peerMarks) if (!seen.has(k)) { scene.remove(pm.mesh); pm.el.remove(); peerMarks.delete(k); }
   resolveNames(S.peers.map(p => p.by).filter(Boolean));
@@ -1120,6 +1695,7 @@ function confetti() {
   }
 }
 function placeFloating() {
+  $('#layersBtn').style.top = (coverTop + 10) + 'px'; $('#layersMenu').style.top = (coverTop + 60) + 'px'; $('#legend').style.top = (coverTop + 10) + 'px';
   const sh = $('#sheet'), ts = $('#toast'), base = coverBot + 12;
   sh.style.bottom = base + 'px';
   sh.style.left = ts.style.left = coverRight ? `calc(50% - ${coverRight / 2}px)` : '';
@@ -1144,7 +1720,7 @@ const THUMB = {};
   const tc = new THREE.PerspectiveCamera(30, 144 / 128, .1, 50);
   const base = new THREE.Mesh(M().box(1, .1, 1, '#8fd16a', 0, -.1, 0).box(1.04, .25, 1.04, '#a6763f', 0, -.35, 0).geo(), MAT);
   for (const t of [...ORDER, ...KEEPS, 'lot']) {
-    const mesh = new THREE.Mesh(getGeo(t, 0, t === 'road' ? 5 : 0, 0), MAT); addSpin(mesh, t);
+    const mesh = new THREE.Mesh(getGeo(t, 0, netType(t) ? 5 : 0, 0), MAT); addSpin(mesh, t);
     ts.add(mesh, base);
     const bb = mesh.geometry.boundingBox, h = Math.max(bb.max.y, .3), d = 1.3 + h * 1.2;
     tc.position.set(d * .9, h * .55 + d * .75, d * 1.05); tc.lookAt(0, h * .42, 0);
@@ -1161,6 +1737,13 @@ const THUMB = {};
 
 // ---------- UI ----------
 $('#res').innerHTML = RES.map(k => `<div class="chip" data-r="${k}" title="${RNAME[k]}">${ICON[k]}<b id="r-${k}">0</b><small id="rr-${k}">+0/min</small></div>`).join('');
+$('#cats').innerHTML = CATS.map(([k, n]) => `<button data-cat="${k}" aria-pressed="${k === 'move'}">${n}</button>`).join('');
+S.cat = 'move';
+function setCat(k) { S.cat = k; document.querySelectorAll('#cats button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === k)); tick(); $('#tools').scrollLeft = 0; }
+$('#cats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) setCat(b.dataset.cat); });
+function setOverlay(m) { OV.mode = m || null; $('#layersMenu').hidden = true; $('#layersBtn').setAttribute('aria-expanded', 'false'); $('#layersBtn').classList.toggle('on', !!OV.mode); document.querySelectorAll('#layersMenu button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.ov || null) === OV.mode)); buildOverlay(); }
+$('#layersBtn').onclick = () => { const m = $('#layersMenu'); m.hidden = !m.hidden; $('#layersBtn').setAttribute('aria-expanded', String(!m.hidden)); };
+$('#layersMenu').addEventListener('click', e => { const b = e.target.closest('[data-ov]'); if (b) setOverlay(b.dataset.ov); });
 $('#tools').innerHTML = ['bulldoze', ...ORDER].map(t => `<button class="tool" data-t="${t}" aria-pressed="false"><img alt="" src="${THUMB[t]}"><span class="nm">${t === 'bulldoze' ? 'Clear' : esc(B[t].n)}</span><span class="cost" id="c-${t}"></span></button>`).join('');
 function selectTool(t) {
   if (B[t] && B[t].sp && !S.unlocks.has(t) && S.tool !== t) { toast(`${B[t].n} needs its blueprint. Earn sparks in Market Match.`); return setTab('puzzle'); }
@@ -1175,7 +1758,8 @@ document.addEventListener('keydown', e => {
   if (P.open) { if (e.key === 'Escape') pzClose(); return; }
   if (e.target.closest && e.target.closest('input,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase(), list = ORDER;
-  if (/^[0-9]$/.test(k)) { const t = list[k === '0' ? 9 : +k - 1]; if (t) { if (S.tab !== 'build') setTab('build'); selectTool(t); } }
+  if (/^[0-9]$/.test(k)) { const vis = [...document.querySelectorAll('.tool')].filter(b => !b.hidden && b.dataset.t !== 'bulldoze').map(b => b.dataset.t), t = vis[k === '0' ? 9 : +k - 1]; if (t) { if (S.tab !== 'build') setTab('build'); selectTool(t); } }
+  else if (k === 'l') { const ms = ['water', 'power', 'jobs', 'traffic', null]; setOverlay(ms[(ms.indexOf(OV.mode) + 1) % ms.length]); }
   else if (k === 'x') { if (S.tab !== 'build') setTab('build'); selectTool('bulldoze'); }
   else if ({b:1, g:1, p:1, f:1, h:1, t:1}[k]) setTab({b:'build', g:'goals', p:'puzzle', f:'find', h:'hide', t:'town'}[k]);
   else if (k === 'escape') { closeModal(); closeSheet(); if (S.tool) selectTool(S.tool); }
@@ -1221,7 +1805,8 @@ function setTab(t) {
 }
 function updBuildHint() {
   const h = $('#buildHint');
-  if (!S.tiles.size) h.innerHTML = 'Start with a <b>Road</b>, then put <b>Houses</b> and a <b>Lumber yard</b> beside it.';
+  if (!S.tiles.size) h.innerHTML = 'Start with a <b>Lane</b>, then put <b>Houses</b> and a <b>Lumber yard</b> beside it. Jobs need homes within walking distance.';
+  else if (S.tool === 'lookout') h.innerHTML = 'Build a <b>lookout</b> beside a lane, then tap the mist next to your land to send a scout.';
   else if (S.tool === 'bulldoze') h.innerHTML = 'Tap something twice to clear it. You get half its cost back.';
   else if (S.tool) h.innerHTML = `Tap the map to place a <b>${esc(B[S.tool].n.toLowerCase())}</b>. Drag to move, pinch to zoom and turn.`;
   else h.innerHTML = 'Pick something, then tap the map. Tap a building to see what it makes.';
@@ -1255,11 +1840,37 @@ function renderAll() {
     $('#myGifts').innerHTML = my.length ? `<div class="list">${my.map(g => `<div class="item"><img alt="" src="${THUMB[g.k]}"><div><b>${esc(B[g.k].n)}</b><q>${g.foundBy ? `Found by ${esc(nm(g.foundBy))} ${ago(g.foundAt)}${g.love ? ' · sent you a heart' : ''}` : 'Still hidden' + (g.hint ? ' · hint: ' + esc(g.hint) : '')}</q></div><span class="when">${ago(g.at)}</span></div>`).join('')}</div>` : '<div class="empty">Nothing hidden yet. Your partner will see a badge on Find when you do.</div>';
   }
   if (S.tab === 'town') renderTown();
-  const gi = goalsInfo(); S.npcReady = new Set(gi.npcs.filter(x => x.ready).map(x => x.n.id));
-  const gd = $('#goalDot'); gd.hidden = !gi.ready; gd.textContent = gi.ready;
+  const gi = goalsInfo(), waiting = openMotions().filter(m => !myVote(m.id)).length; S.npcReady = new Set(gi.npcs.filter(x => x.ready).map(x => x.n.id)); if (waiting) S.npcReady.add('maple');
+  const gd = $('#goalDot'); gd.hidden = !(gi.ready + waiting); gd.textContent = gi.ready + waiting;
   if (S.tab === 'goals') renderGoals(gi);
   if (S.tab === 'puzzle') renderPuzzlePane();
 }
+const TRADES = [['w', 'sell', 20], ['s', 'sell', 20], ['w', 'buy', 20], ['s', 'buy', 20]];
+const PRICE = {w:1, s:1.5};
+function tradeQuote(k, side, n) { const h = decided('trade', 'harbour'); return Math.round(side === 'sell' ? n * PRICE[k] * .8 * (h ? 1.25 : 1) : n * PRICE[k] * 1.6 * (h ? .8 : 1)); }
+function doTrade(i) {
+  const [k, side, n] = TRADES[i], q = tradeQuote(k, side, n), {r} = totals(now());
+  if (!S.meLoaded || !S.canWrite) return;
+  if (side === 'sell' ? r[k] < n : r.c < q) return toast('Not enough ' + (side === 'sell' ? RNAME[k] : 'coins'));
+  if (side === 'sell') { S.me.banked[k] -= n; S.me.banked.c += q; } else { S.me.banked[k] += n; S.me.banked.c -= q; }
+  saveMe(); tick(); renderEcon(); toast(side === 'sell' ? `Sold ${n} ${RNAME[k]} for ${q} coins` : `Bought ${n} ${RNAME[k]} for ${q} coins`);
+}
+function renderEcon() {
+  const c = ENG.cur; if (!c) return; const s = c.sum, pc = (a, b) => b ? Math.round(Math.min(1, a / b) * 100) + '%' : '–';
+  const up = {c:0, w:0}; for (const t of S.tiles.values()) { const d = B[t.t]; if (d && d.up && !t.off) for (const k in d.up) up[k] += k === 'w' && t.t === 'coalplant' && decided('trade', 'highland') ? 2 : d.up[k]; }
+  const busiest = s.street.tiles.length ? Math.round(Math.max(...s.street.tiles.map((ts, k) => (s.carFlow[k] || 0) / (ts.length * 5))) * 100) : 0;
+  $('#econ').innerHTML = `<div class="econ">
+    <div><b>${S.decisions.has('water') ? pc(s.wMade, s.wNeed) : 'Buckets'}</b>Water · ${Math.round(s.wMade)} for ${Math.round(s.wNeed)} needed</div>
+    <div><b>${S.decisions.has('power') ? pc(s.pMade, s.pNeed) : 'None'}</b>Power · ${Math.round(s.pMade)} made, ${Math.round(s.pNeed)} needed</div>
+    <div><b>${Math.round(s.filled)} / ${s.jobs}</b>Jobs filled by ${Math.round(c.pop)} residents</div>
+    <div><b>${decided('streets', 'pave') ? busiest + '%' : decided('streets', 'walk') ? 'Walkable' : 'On foot'}</b>${decided('streets', 'pave') ? 'Busiest streets' : 'People walk up to ' + (decided('streets', 'walk') ? 8 : 6) + ' tiles'}</div>
+    </div><p class="hint">Upkeep: <span class="rw">${ICON.c}${up.c}${up.w ? ' ' + ICON.w + up.w : ''}</span> per minute. Tap <b>layers</b> (top right) to see coverage on the map, and pause any building from its card.</p>`;
+  const hasShop = [...S.tiles.values()].some(t => t.t === 'shop' || t.t === 'docks');
+  $('#trade').innerHTML = hasShop ? `<div class="trade">${TRADES.map(([k, side, n], i) => `<button class="btn alt" data-trade="${i}">${side === 'sell' ? 'Sell' : 'Buy'} ${n} <span class="rw">${ICON[k]}</span> · ${side === 'sell' ? '+' : '−'}${tradeQuote(k, side, n)} <span class="rw">${ICON.c}</span></button>`).join('')}</div>${decided('trade', 'harbour') ? '<p class="hint">Harbour prices: you sell for 25% more and buy for 20% less.</p>' : ''}` : '<div class="empty">Build a shop and the market opens: trade wood and stone for coins.</div>';
+  const rep = [...S.exps].filter(([, e]) => e.eta <= now()).sort((a, b) => b[1].eta - a[1].eta);
+  $('#journal').innerHTML = rep.length ? `<div class="list">${rep.map(([k, e]) => { const [cx, cy] = k.split('_').map(Number), rp = chunkReport(cx, cy); return `<div class="item" style="grid-template-columns:1fr auto"><div><span class="who">Scout's report: the ${rp.dir}</span><q>${esc(rp.text)}</q></div><span class="when">${ago(e.eta)}</span></div>`; }).join('')}</div>` : '<div class="empty">Reports from your scouts will be written here. Build a lookout and send one into the mist.</div>';
+}
+$('#trade').addEventListener('click', e => { const b = e.target.closest('[data-trade]'); if (b) doTrade(+b.dataset.trade); });
 function renderTown() {
   const {pop, rate} = totals(now()), li = lvlOf(pop), nx = LEVELS[li + 1];
   if (document.activeElement !== $('#tname')) $('#tname').value = S.meta.name || '';
@@ -1274,11 +1885,14 @@ function renderTown() {
     <div class="hint" style="margin:0"><b>${LEVELS[li].n}</b>${nx ? ` · ${nx.p - pop} more people to become a ${nx.n}` : ' · the biggest it gets'}</div>
     <div class="bar"><i style="width:${nx ? clamp((pop - LEVELS[li].p) / (nx.p - LEVELS[li].p) * 100, 2, 100) : 100}%"></i></div>
     <p class="hint cost" style="justify-content:flex-start;font-size:14px;margin:6px 0 12px">Town makes ${RES.map(k => `${ICON[k]}${fmt(rate[k])}`).join(' ')} per minute, even while you're away.</p>`;
+  renderEcon();
   const ev = [];
-  for (const t of S.tiles.values()) if (t.t !== 'road' && t.t !== 'lot' && !B[t.t].keep) ev.push([t.at, t.by, `built ${B[t.t].n.toLowerCase()}`]);
+  for (const t of S.tiles.values()) if (!netType(t.t) && t.t !== 'lot' && !B[t.t].keep) ev.push([t.at, t.by, `built ${B[t.t].n.toLowerCase()}`]);
   for (const g of S.gifts.values()) { ev.push([g.at, g.by, 'hid a surprise somewhere']); if (g.foundBy) ev.push([g.foundAt, g.foundBy, `found ${g.by === S.uid ? 'your' : nm(g.by) + "'s"} ${B[g.k].n.toLowerCase()}`]); }
   for (const [id, c] of S.claims) { const d = CLAIM[id]; if (d) ev.push([c.at, c.by, d.npc ? `helped ${d.npc.n}` : `reached ${d.n}`]); }
   for (const [id, u] of S.unlocks) ev.push([u.at, u.by, `unlocked the ${B[id].n.toLowerCase()} blueprint`]);
+  for (const v of S.votes.values()) { const m = MOTIONS.find(x => x.id === v.m), o = m && m.opts.find(x => x.id === v.c); if (o) ev.push([v.at, v.by, `voted for ${o.n.toLowerCase()}`]); }
+  for (const [k, e] of S.exps) { ev.push([e.at, e.by, `sent a scout ${compass(...k.split('_').map(Number))}`]); }
   ev.sort((a, b) => b[0] - a[0]);
   $('#feed').innerHTML = ev.length ? `<div class="list">${ev.slice(0, 12).map(([at, by, txt]) => `<div class="item"><i class="pip" style="background:${colOf(by)}"></i><div><span class="who">${esc(nm(by))}</span> ${esc(txt)}</div><span class="when">${ago(at)}</span></div>`).join('')}</div>` : '<div class="empty">Nothing built yet. The first road is the hardest.</div>';
   const found = [...S.gifts.values()].filter(g => g.foundBy).sort((a, b) => b.foundAt - a.foundAt);
@@ -1289,8 +1903,9 @@ let lastR = null;
 function tick() {
   const {r, pop, rate} = totals(now());
   for (const k of RES) {
-    $('#r-' + k).textContent = fmt(Math.max(0, r[k]));
-    $('#rr-' + k).textContent = '+' + fmt(rate[k]) + '/min';
+    $('#r-' + k).textContent = r[k] < 0 ? '−' + fmt(-r[k]) : fmt(r[k]);
+    $('#rr-' + k).textContent = (rate[k] < 0 ? '−' + fmt(-rate[k]) : '+' + fmt(rate[k])) + '/min';
+    $('#r-' + k).style.color = r[k] < 0 ? '#d63b2a' : '';
     if (lastR && Math.floor(r[k]) - Math.floor(lastR[k]) >= 1) { const c = document.querySelector(`.chip[data-r="${k}"]`); c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
   }
   lastR = r;
@@ -1298,11 +1913,14 @@ function tick() {
   $('#lvl').textContent = LEVELS[li].n;
   if (S.ready && S.lvl >= 0 && li > S.lvl) { confetti(); toast(`You're a ${LEVELS[li].n} now! New buildings unlocked.`); }
   if (S.ready) S.lvl = li;
+  if (S.ready) { const om = openMotions().map(m => m.id); for (const id of om) if (!S.tabled.has(id)) { S.tabled.add(id); if (S.tabledInit) toast(`Mayor Maple has tabled a motion: ${MOTIONS.find(m => m.id === id).t}`); } S.tabledInit = true; }
+  if (S.exps.size && [...S.exps.values()].some(e => e.eta <= now() && !S.open.has(e.k))) updateOpen();
   for (const t of ['bulldoze', ...ORDER]) {
     const el = $('#c-' + t), b = el.parentElement;
     if (t === 'bulldoze') { el.innerHTML = '<span>½ back</span>'; continue; }
     el.innerHTML = costHTML(B[t].cost, r);
-    const bp = B[t].sp && !S.unlocks.has(t), lock = bp || B[t].lv > li; b.classList.toggle('lock', lock); b.dataset.lock = bp ? B[t].bp + ' sparks' : LEVELS[B[t].lv].n;
+    b.hidden = !known(t) || B[t].cat !== S.cat;
+    const bp = B[t].sp && !S.unlocks.has(t), lock = bp || B[t].lv > li; b.classList.toggle('lock', lock); b.dataset.lock = bp ? B[t].bp + ' sparks' : LEVELS[B[t].lv || 0].n;
   }
   $('#hideJoy').innerHTML = `You have ${ICON.j.replace('<svg', '<svg style="width:15px;height:15px;vertical-align:-2px"')} ${fmt(Math.max(0, r.j))}`;
 }
@@ -1333,9 +1951,9 @@ function ingestTiles(list) {
   for (const [id, d] of list) {
     const [x, y] = id.split('_').map(Number);
     if (!inGrid(x, y) || !d || !B[d.t]) continue;
-    m.set(id, {t:d.t, by:String(d.by || ''), at:Math.min(+d.at || t0, t0), clr:d.clr ? 1 : 0, gift:d.gift ? String(d.gift) : ''});
+    m.set(id, {t:d.t, by:String(d.by || ''), at:Math.min(+d.at || t0, t0), clr:d.clr ? 1 : 0, gift:d.gift ? String(d.gift) : '', off:d.off ? 1 : 0});
   }
-  S.tiles = m; syncTiles(); refresh();
+  S.tiles = m; engineRecompute(); syncTiles(); refresh();
   resolveNames([...m.values()].map(t => t.by));
 }
 const num = v => Number.isFinite(+v) ? +v : 0;
@@ -1348,7 +1966,7 @@ function ingestGifts(list) {
   const m = new Map();
   for (const [id, d] of list) {
     if (!d || !KEEPS.includes(d.k)) continue;
-    const g = {by:String(d.by || ''), at:num(d.at), x:clamp(Math.floor(num(d.x)), 0, N - 1), y:clamp(Math.floor(num(d.y)), 0, N - 1), k:d.k, msg:String(d.msg || '').slice(0, 140), hint:String(d.hint || '').slice(0, 60), foundBy:String(d.foundBy || ''), foundAt:num(d.foundAt), love:d.love ? 1 : 0};
+    const g = {by:String(d.by || ''), at:num(d.at), x:clamp(Math.floor(num(d.x)), WMIN, WMAX), y:clamp(Math.floor(num(d.y)), WMIN, WMAX), k:d.k, msg:String(d.msg || '').slice(0, 140), hint:String(d.hint || '').slice(0, 60), foundBy:String(d.foundBy || ''), foundAt:num(d.foundAt), love:d.love ? 1 : 0};
     m.set(id, g);
     if (S.ready && g.by === S.uid) {
       const prev = S.seenGift.get(id), st = g.foundBy ? (g.love ? 'love' : 'found') : '';
@@ -1361,16 +1979,39 @@ function ingestGifts(list) {
   resolveNames([...m.values()].flatMap(g => [g.by, g.foundBy]));
 }
 let readyT = 0;
+function ingestVotes(list) {
+  const m = new Map(); for (const [id, d] of list) if (d && MOTIONS.some(x => x.id === d.m) && id === d.m + '~' + d.by) m.set(id, {m:d.m, c:String(d.c || ''), by:String(d.by || ''), at:num(d.at)});
+  S.votes = m; resolveNames([...m.values()].map(v => v.by));
+  for (const mo of MOTIONS) checkMajority(mo.id);
+  refresh();
+}
+function ingestDecisions(list) {
+  const before = S.decisions, m = new Map();
+  for (const [id, d] of list) { const mo = MOTIONS.find(x => x.id === id); if (mo && d && mo.opts.some(o => o.id === d.c)) m.set(id, {c:d.c, at:num(d.at), by:String(d.by || '')}); }
+  S.decisions = m; engineRecompute(); syncTiles();
+  if (S.ready) for (const [id, d] of m) if (!before.has(id)) { const o = MOTIONS.find(x => x.id === id).opts.find(x => x.id === d.c); confetti(); toast(`The council has decided: ${o.n}.`); }
+  refresh();
+}
+function ingestExps(list) {
+  const m = new Map();
+  for (const [id, d] of list) { const [cx, cy] = id.split('_').map(Number); if (!(cx >= CMIN && cx <= CMAX && cy >= CMIN && cy <= CMAX) || !d) continue; m.set(id, {k:id, by:String(d.by || ''), at:num(d.at), eta:num(d.eta), rush:d.rush ? 1 : 0}); }
+  const fresh_ = S.ready && [...m.keys()].filter(k => !S.exps.has(k) && m.get(k).by !== S.uid);
+  S.exps = m; updateOpen(!S.ready);
+  if (fresh_) for (const k of fresh_) toast(`${nm(m.get(k).by)} sent a scout ${compass(...k.split('_').map(Number))}`);
+  refresh();
+}
 function markReady(kind, fromCache) {
   if (fromCache || S.ready3[kind]) return;
   S.ready3[kind] = true;
-  if (S.ready3.tiles && S.ready3.players && S.ready3.gifts) onReady();
+  if (S.ready3.tiles && S.ready3.players && S.ready3.gifts && S.ready3.meta) onReady();
 }
 function onReady() {
   clearTimeout(readyT); S.slow = false;
   const mine = S.players.get(S.uid);
   if (mine) { S.me.banked = {...mine.banked}; S.prevSeen = mine.lastSeen; S.me.joined = mine.joined || now(); Object.assign(S.me, {sparks:mine.sparks, stars:mine.stars, best:mine.best, tk:mine.tk, tkAt:mine.tkAt, runs:mine.runs}); }
   else S.me.joined = now();
+  if (!S.meta.v2 && S.canWrite) { S.meta.v2 = S.tiles.size ? now() : 1; S.store.setMeta({...S.meta}).catch(() => {}); }
+  ENG.epoch = S.meta.v2 || 1; engineRecompute(); updateOpen(true);
   S.meLoaded = true; S.ready = true; S.lvl = lvlOf(totals(now()).pop);
   S.me.lastSeen = now(); saveMe();
   showBanner(); refresh();
@@ -1420,7 +2061,7 @@ async function serverGate() {
   if (!name) { name = (await askText('What should we call you?', 'Your partner sees this name on your cursor and in the town feed.', 'Your name')).slice(0, 20); try { localStorage.setItem('ttt-name', name); } catch (e) {} }
 }
 function serverLink(cid, uid) {
-  const COLS = ['tiles','players','gifts','claims','unlocks','meta'];
+  const COLS = ['tiles','players','gifts','claims','unlocks','votes','decisions','expeditions','meta'];
   const cache = {}, subs = {}; COLS.forEach(c => { cache[c] = new Map(); subs[c] = []; });
   const pend = new Map(), peerH = [], evH = {};
   let ws = null, open = false, closed = false, retry = 500, queue = [], seq = 0, peers = [], mine = {}, me = '';
@@ -1499,11 +2140,12 @@ async function connect(cid) {
   peerMarks.forEach(pm => { scene.remove(pm.mesh); pm.el.remove(); }); peerMarks.clear();
   objs.forEach(o => scene.remove(o.mesh)); objs.clear();
   Object.assign(S, {cid, uid:c.uid, user:c.user, canWrite:c.canWrite, tiles:new Map(), players:new Map(), gifts:new Map(), meta:{name:''},
-    claims:new Map(), unlocks:new Map(), me:{banked:{c:0,w:0,s:0,j:0}, lastSeen:0, joined:0, sparks:0, stars:0, best:0, tk:TK_MAX, tkAt:0, runs:0}, meLoaded:false, prevSeen:0, ready:false, ready3:{tiles:false, players:false, gifts:false}, peers:[], lvl:-1, hide:null, seenGift:new Map(), room:null, slow:false});
+    claims:new Map(), unlocks:new Map(), me:{banked:{c:0,w:0,s:0,j:0}, lastSeen:0, joined:0, sparks:0, stars:0, best:0, tk:TK_MAX, tkAt:0, runs:0}, meLoaded:false, prevSeen:0, ready:false, ready3:{tiles:false, players:false, gifts:false, meta:false}, peers:[], votes:new Map(), decisions:new Map(), exps:new Map(), open:new Set(), tabled:new Set(), tabledInit:false, lvl:-1, hide:null, seenGift:new Map(), room:null, slow:false});
   S.mode = c.db ? 'cloud' : c.server ? 'server' : 'local';
   let link = null; if (c.server) { link = serverLink(cid, c.uid); try { S.me.name = localStorage.getItem('ttt-name') || ''; } catch (e) {} }
   S.store = c.db ? cloudStore(c.db, cid) : link ? link.store : localStore(cid);
-  TER = makeTerrain(cid); buildTerrain(); syncTiles();
+  ENG.groups = []; ENG.segs = []; ENG.epoch = 0; ENG.cur = null; vehSig = '';
+  TER = makeTerrain(cid); genWorld(cid); buildTerrain(); engineRecompute(); syncTiles();
   cam.tx = N/2; cam.tz = N/2; updCam();
   showBanner();
   clearTimeout(readyT); readyT = setTimeout(() => { if (!S.ready) { S.slow = true; showBanner(); } }, 10000);
@@ -1513,7 +2155,10 @@ async function connect(cid) {
   S.unsubs.push(S.store.watch('gifts', (l, fc) => { ingestGifts(l); markReady('gifts', fc); }, err));
   S.unsubs.push(S.store.watch('claims', l => ingestClaims(l), err));
   S.unsubs.push(S.store.watch('unlocks', l => ingestUnlocks(l), err));
-  S.unsubs.push(S.store.watchMeta(m => { S.meta = {name:String((m && m.name) || '').slice(0, 32)}; $('#cityName').textContent = S.meta.name || 'Our Little Town'; refresh(); }, err));
+  S.unsubs.push(S.store.watch('votes', l => ingestVotes(l), err));
+  S.unsubs.push(S.store.watch('decisions', l => ingestDecisions(l), err));
+  S.unsubs.push(S.store.watch('expeditions', l => ingestExps(l), err));
+  S.unsubs.push(S.store.watchMeta(m => { S.meta = {name:String((m && m.name) || '').slice(0, 32), v2:num(m && m.v2)}; $('#cityName').textContent = S.meta.name || 'Our Little Town'; if (S.meta.v2 && S.meta.v2 !== ENG.epoch) { ENG.epoch = S.meta.v2; ENG.groups = []; engineRecompute(); } markReady('meta', false); refresh(); }, err));
   try { S.room = link ? link.room : c.db && c.room ? await c.room.join('town-' + cid) : (!c.db ? localRoom(cid, c.uid) : null); } catch (e) { S.room = null; }
   if (S.room) {
     S.unsubs.push(S.room.onPeers(onPeers, () => {}));
@@ -1534,13 +2179,13 @@ function stats() {
     if (B[t.t].sp) spec++;
   }
   let stars = S.me.stars; for (const [id, p] of S.players) if (id !== S.uid) stars += p.stars;
-  const gifts = [...S.gifts.values()];
-  return {pop, cnt, bridge, keeps, bld, spec, stars, hidden:gifts.length, found:gifts.filter(g => g.foundBy).length};
+  const gifts = [...S.gifts.values()], sm = ENG.cur ? ENG.cur.sum : null; cnt.road = (cnt.road || 0) + (cnt.street || 0);
+  return {pop, cnt, bridge, keeps, bld, spec, stars, hidden:gifts.length, found:gifts.filter(g => g.foundBy).length, regions:S.open.size, council:S.decisions.size, watered:sm ? sm.homesWatered : 0, power:sm ? Math.round(sm.pMade) : 0};
 }
 function progress(need, st) {
   const [k, v] = need;
   if (k === 'unl') return [S.unlocks.has(v) ? 1 : 0, 1];
-  const have = {pop:st.pop, stars:st.stars, hidden:st.hidden, found:st.found, keeps:st.keeps, bridge:st.bridge, bld:st.bld, spec:st.spec}[k];
+  const have = {pop:st.pop, stars:st.stars, hidden:st.hidden, found:st.found, keeps:st.keeps, bridge:st.bridge, bld:st.bld, spec:st.spec, regions:st.regions, council:st.council, watered:st.watered, power:st.power}[k];
   return [have !== undefined ? have : (st.cnt[k] || 0), v];
 }
 function qStatus(q, st, r) {
@@ -1582,11 +2227,15 @@ function helpFor(q) {
   if (k === 'stars' || k === 'unl') return ['Play Market Match', () => setTab('puzzle')];
   if (k === 'hidden') return ['Hide one', () => setTab('hide')];
   if (k === 'found') return ['Go searching', () => setTab('find')];
+  if (k === 'regions') return ['How to explore', () => { setTab('build'); setCat('move'); if (S.tool !== 'lookout') selectTool('lookout'); }];
+  if (k === 'council') return ['Open the council', () => setTab('goals')];
+  if (k === 'watered' || k === 'power') return ['Show me', () => setOverlay(k === 'power' ? 'power' : 'water')];
   if (k === 'bridge') return ['Pick roads', () => { setTab('build'); if (S.tool !== 'road') selectTool('road'); }];
   if (B[k] && ORDER.includes(k)) return ['Build one', () => { setTab('build'); if (S.tool !== k) selectTool(k); }];
   return ['Build homes', () => { setTab('build'); if (S.tool !== 'house') selectTool('house'); }];
 }
 function openNpc(n) {
+  if (n.id === 'maple' && openMotions().some(m => !myVote(m.id))) { setTab('goals'); return toast('Mayor Maple: “The council needs your vote.”'); }
   const gi = goalsInfo().npcs.find(x => x.n.id === n.id), q = gi.q, sh = $('#sheet');
   sh.innerHTML = `<div class="top"><img alt="" src="${THUMB['npc_' + n.id]}"><div><h3 style="margin:0">${esc(n.n)}</h3><div class="hint" style="margin:0">${esc(n.role)}${q ? ` · request ${gi.qi + 1} of ${n.q.length}` : ' · all done'}</div></div><button class="x" id="shx" aria-label="Close">×</button></div>
     <p class="say">“${esc(q ? q.t : n.bye)}”</p>
@@ -1601,7 +2250,7 @@ function openNpc(n) {
 function renderGoals(gi) {
   const done = [...S.claims.keys()].filter(id => CLAIM[id]).length, total = Object.keys(CLAIM).length;
   const ms = gi.miles.slice().sort((a, b) => (b.ready - a.ready) || (a.claimed - b.claimed) || (b.have / b.want - a.have / a.want));
-  $('#goalsBox').innerHTML = `<p class="hint">You've completed <b>${done} of ${total}</b> goals together. Villagers wander your roads; tap one with a <b>!</b> to collect.</p>
+  $('#goalsBox').innerHTML = renderCouncil(gi.st.pop) + `<p class="hint">You've completed <b>${done} of ${total}</b> goals together. Villagers wander your roads; tap one with a <b>!</b> to collect.</p>
     <div class="list">${gi.npcs.map(x => `<div class="gq${x.q ? '' : ' done'}" data-npc="${x.n.id}"><img alt="" src="${THUMB['npc_' + x.n.id]}"><div><div class="t"><b>${esc(x.n.n)}</b> · ${esc(x.q ? x.q.t : 'All done. ' + x.n.bye)}</div>
       ${x.q ? `<div class="bar"><i style="width:${pct(x.have, x.want)}%"></i></div><div class="hint" style="margin:0;display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><span>${x.have}/${x.want}${x.unit ? ' ' + x.unit : ''}</span>${rewardHTML(x.q.r)}</div>` : ''}</div>
       ${x.q ? (x.ready ? `<button class="btn" data-claim="${x.q.id}">${x.q.give ? 'Give' : 'Collect'}</button>` : `<button class="btn alt" data-open="${x.n.id}">Talk</button>`) : '<span class="ok">Done</span>'}</div>`).join('')}</div>
@@ -1610,6 +2259,7 @@ function renderGoals(gi) {
       ${x.claimed ? '<span class="ok">Done</span>' : x.ready ? `<button class="btn" data-claim="${x.m.id}">Collect</button>` : ''}</div>`).join('')}</div>`;
 }
 $('#goalsBox').addEventListener('click', e => {
+  const v = e.target.closest('[data-vote]'); if (v) { const [m, c] = v.dataset.vote.split(':'); return castVote(m, c); }
   const c = e.target.closest('[data-claim]'); if (c) return claim(c.dataset.claim);
   const o = e.target.closest('[data-open]'); if (o) return openNpc(NPCS.find(n => n.id === o.dataset.open));
 });
@@ -1870,11 +2520,15 @@ $('#pzX').onclick = pzClose;
 const easeBack = t => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 let lastT = performance.now();
 function frame(t) {
+  requestAnimationFrame(frame);
+  try { frameBody(t); } catch (e) { if (!frame.warned) { frame.warned = true; console.error(e); } }
+}
+function frameBody(t) {
   const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
   for (const o of objs.values()) {
     if (o.pop) { const k = Math.min(1, (t - o.pop) / 450); o.mesh.scale.setScalar(Math.max(.01, easeBack(k))); if (k >= 1) { o.pop = 0; o.mesh.scale.setScalar(1); } }
     if (o.mesh.userData.bob !== undefined) o.mesh.position.y = Math.sin(t / 900 + o.mesh.userData.bob) * .08;
-    const ch = o.mesh.children[0]; if (ch && ch.userData.spin) ch.rotation.z -= dt * .9;
+    for (const ch of o.mesh.children) { if (ch.userData.spin && !o.mesh.userData.off) ch.rotation.z -= dt * .9; else if (ch.userData.smoke !== undefined) { ch.userData.smoke = (ch.userData.smoke + dt * .25) % 1; const k = ch.userData.smoke; ch.position.set(.28 + k * .2, .95 + k * .9, -.26); ch.scale.setScalar(.6 + k * 2.2); } }
   }
   for (const o of npcs) {
     npcStep(o, dt);
@@ -1882,7 +2536,10 @@ function frame(t) {
   }
   for (const m of giftMarks.values()) { m.rotation.y += dt * 1.2; }
   if (hideMark.visible) hideMark.rotation.y += dt * 1.5;
-  for (const c of clouds) { c.position.x += c.userData.sp * dt; if (c.position.x > N + 16) c.position.x = -16; }
+  for (const c of clouds) { c.position.x += c.userData.sp * dt; if (c.position.x > WMAX + 30) c.position.x = WMIN - 30; }
+  for (const v of vehicles) vehStep(v, dt);
+  for (const mm of mist.values()) mm.position.y = Math.sin(t / 2600 + mm.userData.ph) * .05;
+  for (let i = fading.length - 1; i >= 0; i--) { const f = fading[i], k = (t - f.userData.fade) / 1800; if (k >= 1) { scene.remove(f); f.geometry.dispose(); fading.splice(i, 1); continue; } f.material.opacity = .97 * (1 - k); f.scale.y = 1 + k * .8; }
   for (let i = ripples.length - 1; i >= 0; i--) {
     const r = ripples[i], k = (t - r.t0) / 900;
     if (k >= 1) { scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose(); ripples.splice(i, 1); continue; }
@@ -1899,7 +2556,6 @@ function frame(t) {
     pm.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; pm.el.style.opacity = vis ? 1 : 0;
   }
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
 }
 
 // ---------- start ----------

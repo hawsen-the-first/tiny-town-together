@@ -26,7 +26,7 @@ Then open `http://<homelab-ip>:8080`. Each device is asked for a name once, and 
 
 Without Docker: `cd server && npm ci && PUBLIC_DIR=../dist node server.js` (needs Node 22.13+).
 
-**Server rules:** each player can write only their own ledger, documents are capped at 64 KB and towns at 5,000 documents, and each connection is rate-limited. The server doesn't enforce game rules, so it's meant for people you trust, like everything else on a homelab.
+**Server rules:** each player can write only their own ledger and their own votes, council decisions can't be overwritten, documents are capped at 64 KB and towns at 5,000 documents, and each connection is rate-limited. The server doesn't enforce game rules, so it's meant for people you trust, like everything else on a homelab.
 
 ## Files
 - `index.html`: the whole game. It runs as a claude.ai artifact with the `db`, `user` and `room` capabilities, which gives it real multiplayer.
@@ -40,18 +40,24 @@ When the page is served by `server.js`, the server sets `window.TTT_SERVER`, and
 After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist/` are rendered from the SVG.
 
 ## Features
-- **Build:** 10 base buildings, plus 5 special buildings (Windmill, Bakery, Lighthouse, Ferris wheel, Castle) unlocked by blueprints.
-  - Roads bridge the river.
-  - Building on wild trees clears them for +3 wood.
-  - Level gates: Hamlet → Village (16 people) → Town (40) → City (80) → Metropolis (150).
-- **Market Match:** an original match-3 played with town goods.
-  - Fill the market order in 20 moves.
-  - Match 4 for a rocket, an L or T for a bomb, 5 in a row for a rainbow.
-  - You keep the coins, wood, stone and joy you match (+50% if you win). Winning gives 1–3 stars, and each star is one blueprint spark.
-  - Each player has 5 tickets, refilling at one per 8 minutes.
-- **Villagers:** Mayor Maple, Pip the baker, Juniper the gardener and Captain Wick walk your roads. Each has a chain of requests (build, deliver resources, puzzle stars, surprises). A "!" shows when a request is ready.
-- **Milestones:** 17 shared achievements with rewards.
-- **Surprises:** hide a keepsake with a note for your partner, who hunts it with hot/cold feedback. Found keepsakes join the town and the album.
+- **A world in the mist.** Your town starts as a clearing in a 48×48 world. Highlands, marsh, coast and wild forest sit in a random direction for each town, and you can't see them at first.
+  - Build a **Lookout**, then tap the mist to send a scout. The scout takes 12–20 real minutes and comes back with a report in the Journal.
+  - New land brings new terrain: hills for turbines, rock for mines, beaches for docks, and mysterious carved stones.
+- **The council.** You are the town councillors.
+  - Mayor Maple tables five charter motions when the town is ready for them: trade, water, power, streets and transit.
+  - A majority of active councillors (anyone seen in the last 14 days) passes a motion. Every decision is permanent and unlocks one branch while closing the others.
+  - Some options need earlier exploration or decisions: Harbour needs the coast found, buses need paved streets, and trams need a walkable town.
+- **Infrastructure.**
+  - Water arrives one of two ways: wells cover buildings within 3 tiles, or a river pump feeds pipes under your roads.
+  - Power travels along the road network, from wind turbines and watermills or from a coal plant. The coal plant burns wood and its smoke cuts taxes from nearby homes.
+  - Separate road networks don't share water or power, so layout matters.
+- **Workers and transport.**
+  - Jobs need residents who can reach them. People walk 6 tiles (8 in a walkable town), drive on a shared paved-street network, or ride buses, trams or rail between stops.
+  - Too many cars on too few streets causes congestion, which cuts how many workers arrive.
+- **Control.** You can see water, power, jobs and traffic as map overlays. Any building can be paused (no output, no upkeep, no workers). The market sells and buys wood and stone (Harbour towns get better prices), and the Town tab breaks down supply, demand and upkeep.
+- **Market Match:** an original match-3 played with town goods. Win blueprint sparks for special buildings, which now also need the right charter branch.
+- **Villagers and milestones:** request chains and shared achievements, now including exploration, council decisions, running water and power.
+- **Surprises:** hide a keepsake with a note for your partner to hunt down.
 
 ## Multiplayer model (why it doesn't conflict)
 - **Each tile is its own document** (`cities/{town}/tiles/{x}_{y}`). Building on different tiles never conflicts. On the same tile, the last write wins, and only the winning building is charged.
@@ -67,6 +73,9 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
   - `sparks` and `stars` earned in the puzzle
   - tickets
   - `lastSeen`, which drives the "while you were away" summary
+- **The economy is replayed, not stored.** Every building's output depends on the whole town (water, power, workers, traffic), so income is the sum over the town's history in 10-minute steps, recomputed by every client from the same records. When a player changes or removes something, the change rewrites that history, and the difference is "settled" in that player's own ledger. That keeps everyone's balance continuous without any shared counter. Towns from before this version keep their old flat rates up to the moment they upgraded (`meta.v2`).
+- **Council:** `votes/{motion}~{uid}` (one per councillor, changeable until the motion passes) and `decisions/{motion}` (written once a majority agrees, then permanent).
+- **Scouting:** `expeditions/{cx}_{cy}` with an arrival time. A region is revealed for everyone once that time passes, with no extra write.
 - **Claims** (`claims/{questOrMilestoneId}`) and **blueprint unlocks** (`unlocks/{building}`) are one document per id. If both players tap at once, the reward or cost still counts once.
 - **Shared sparks** = sum of all players' sparks + spark rewards from claims − blueprint costs.
 - **Gifts** (`gifts/{id}`): only the person who hid one sees its marker.
@@ -78,6 +87,7 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **Mouse:** wheel to zoom, right-drag to rotate.
 - **Keyboard:**
   - 1–9 and 0 pick buildings, X clears
-  - B, G, P, F, H, T switch tabs (Build, Goals, Puzzle, Find, Hide, Town)
+  - B, G, P, F, H, T switch tabs (Build, Council, Puzzle, Find, Hide, Town)
+  - L cycles the map overlays
   - Arrows or WASD pan, Q/E rotate, +/− zoom, Esc closes
 - **Short or 4:3 screens:** a compact layout in portrait; a side dock and side-by-side puzzle in landscape (height under 560px).
