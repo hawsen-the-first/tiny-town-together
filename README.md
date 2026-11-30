@@ -73,6 +73,9 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
   - A broken building makes nothing until it's repaired, for 30% of its build cost. Servicing it before then costs 15%.
   - The Town tab counts broken buildings and has Repair all. So a town left alone for days slowly grinds to a halt rather than piling up coins.
   - Existing towns switch to these rules from the moment they update (`meta.v3`); everything before that keeps the old rates.
+- **The Almanac.** Five secret buildings are never listed. They appear when someone arranges the town just so: a fountain ringed by parks, an orchard between gardens, two keepsakes from different people side by side, a lookout on a hill, three shops in a row.
+  - The Almanac starts as five ??? entries. Cryptic hints are learned by exploring regions, earning Market Match stars and opening messages in bottles.
+  - Both players see a celebration when either one discovers a secret.
 - **Day and night.** These follow each player's own clock: dusk, a starry night with glowing windows, street lamps and fireflies, then dawn. Lanterns light the way, and some things only show themselves after dark.
 - **Control.** You can see water, power, jobs and traffic as map overlays. Any building can be paused (no output, no upkeep, no workers). The market sells and buys wood and stone (Harbour towns get better prices), and the Town tab breaks down supply, demand and upkeep.
 - **Market Match:** an original match-3 played with town goods. Win blueprint sparks for special buildings, which now also need the right charter branch.

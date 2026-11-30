@@ -293,6 +293,8 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
         <div id="econ"></div>
         <h3>Market</h3>
         <div id="trade"></div>
+        <h3>Almanac</h3>
+        <div id="almanac"></div>
         <h3>Journal</h3>
         <div id="journal"></div>
         <h3>Recent activity</h3>
@@ -381,6 +383,12 @@ const B = {
   lighthouse:{n:'Lighthouse', cost:{c:80,s:80}, rate:{c:10,j:6}, jobs:1, pNeed:1, lv:2, bp:12, near:'sea', sp:1, cat:'special', dec:['trade','harbour']},
   ferris:   {n:'Ferris wheel', cost:{c:120,w:60,s:60}, rate:{j:12,c:8}, jobs:2, pNeed:4, lv:2, bp:16, road:1, sp:1, cat:'special', dec:['trade','grove']},
   castle:   {n:'Castle', cost:{c:300,w:150,s:200}, rate:{c:30,j:20}, pop:12, wNeed:3, lv:3, bp:25, road:1, sp:1, cat:'special', dec:['trade','highland']},
+  shrine:   {n:'Grove Shrine', cost:{c:80,s:60}, rate:{j:8,c:2}, cat:'special', secret:'shrine'},
+  apiary:   {n:'Beehives', cost:{c:30,w:20}, rate:{c:4,j:3}, jobs:1, cat:'work', secret:'apiary'},
+  bench2:   {n:"Sweethearts' Bench", cost:{c:20,w:10}, rate:{j:6}, cat:'fun', secret:'sweethearts'},
+  observatory:{n:'Observatory', cost:{c:90,s:70}, rate:{j:5,c:3}, pNeed:1, road:1, cat:'special', secret:'observatory'},
+  nightmarket:{n:'Night Market', cost:{c:60,w:40}, rate:{c:12,j:2}, jobs:3, road:1, cat:'work', secret:'market'},
+  circle:   {n:'Stone Circle', cost:{}, rate:{j:10,c:4}, cat:'special', secret:'stones'},
   lot:      {n:'Cleared lot', cost:{}, rate:{}, lv:0},
   k_flowers:{n:'Flower bed', cost:{}, rate:{j:1}, keep:1},
   k_gnome:  {n:'Garden gnome', cost:{}, rate:{j:1}, keep:1},
@@ -390,7 +398,15 @@ const B = {
   k_snowman:{n:'Snowman', cost:{}, rate:{j:1}, keep:1},
 };
 const SPECIALS = ['windmill','bakery','lighthouse','ferris','castle'];
-const ORDER = ['road','street','lookout','busstop','tramstop','rail','station','house','apartment','lumber','quarry','shop','workshop','docks','mine','orchard','well','pump','watertower','turbine','watermill','coalplant','park','tree','lantern','fountain','tower', ...SPECIALS];
+const ORDER = ['road','street','lookout','busstop','tramstop','rail','station','house','apartment','lumber','quarry','shop','workshop','docks','mine','orchard','well','pump','watertower','turbine','watermill','coalplant','park','tree','lantern','fountain','tower', 'bench2', ...SPECIALS, 'shrine', 'observatory', 'apiary', 'nightmarket'];
+// Secret recipes: found by arranging the town just so. Hints come from exploring, puzzle stars and messages in bottles.
+const RECIPES = [
+  {id:'shrine', n:'Grove Shrine', hint:'Where water is ringed by green on every side, something sacred stirs.', how:'a fountain with a park on all four sides'},
+  {id:'apiary', n:'Beehives', hint:'Blossom that touches two gardens begins to hum.', how:'an orchard touching two parks'},
+  {id:'sweethearts', n:"Sweethearts' Bench", hint:'Two gifts from two different hands, resting side by side.', how:'two keepsakes from different people, next to each other'},
+  {id:'observatory', n:'Observatory', hint:'From the highest windy ground, the sky can be read.', how:'a lookout on a hilltop'},
+  {id:'market', n:'Night Market', hint:'Three stalls shoulder to shoulder make a market.', how:'three shops in a row'},
+];
 // Economy v3: production runs at 30%, more things cost upkeep, and workplaces, utilities and specials wear out.
 const SCALE3 = .3, DAY = 86400000;
 const UP3 = {street:{c:.1}, rail:{c:.15}, lookout:{c:.2}, apartment:{c:.8}, lumber:{c:.3}, quarry:{c:.4}, shop:{c:.5}, workshop:{c:1.5}, docks:{c:1}, mine:{c:1.2}, orchard:{c:.4},
@@ -496,6 +512,7 @@ const lvlOf = pop => { let i = 0; LEVELS.forEach((l, j) => { if (pop >= l.p) i =
 
 // ---------- state ----------
 const S = {
+  discoveries: new Map(), finds: new Map(), myst: new Map(),
   votes: new Map(), decisions: new Map(), exps: new Map(), open: new Set(), tabled: new Set(), cat: 'move',
   cid: 'home', uid: null, mode: 'local', store: null, room: null, user: null,
   tiles: new Map(), players: new Map(), gifts: new Map(), claims: new Map(), unlocks: new Map(), meta: {name:''}, giftSub: 'find', npcReady: new Set(),
@@ -739,7 +756,7 @@ function mutate(changes, refund) {
   for (const [id, d] of changes) d ? S.tiles.set(id, normTile(d)) : S.tiles.delete(id);
   engineRecompute();
   if (S.meLoaded) { const after = accrued(now()); for (const k of RES) S.me.banked[k] += before[k] - after[k] - (refund ? .5 * (refund[k] || 0) : 0); saveMe(); }
-  syncTiles(); refresh();
+  syncTiles(); refresh(); checkRecipes();
   Promise.all(changes.map(([id, d]) => write('tiles', id, d, d ? undefined : 'del'))).catch(e => {
     for (const [id, t] of prev) t ? S.tiles.set(id, t) : S.tiles.delete(id);
     S.me.banked = bank0; saveMe(); engineRecompute(); syncTiles(); refresh(); writeFail(e);
@@ -789,9 +806,9 @@ function cloudStore(db, cid) {
 }
 function localStore(cid) {
   const key = 'ttt:' + cid; let data = null;
-  const load = () => { try { data = JSON.parse(localStorage.getItem(key)); } catch (e) {} data = data || {}; for (const c of ['tiles','players','gifts','claims','unlocks','votes','decisions','expeditions']) data[c] = data[c] || {}; data.meta = data.meta || {}; };
+  const load = () => { try { data = JSON.parse(localStorage.getItem(key)); } catch (e) {} data = data || {}; for (const c of ['tiles','players','gifts','claims','unlocks','votes','decisions','expeditions','discoveries','finds','mysteries']) data[c] = data[c] || {}; data.meta = data.meta || {}; };
   load();
-  const subs = {tiles:[], players:[], gifts:[], claims:[], unlocks:[], votes:[], decisions:[], expeditions:[], meta:[]};
+  const subs = {tiles:[], players:[], gifts:[], claims:[], unlocks:[], votes:[], decisions:[], expeditions:[], discoveries:[], finds:[], mysteries:[], meta:[]};
   let bc = null; try { bc = new BroadcastChannel(key); } catch (e) {}
   const emit = c => c === 'meta' ? subs.meta.forEach(f => f({...data.meta})) : subs[c].forEach(f => f(Object.entries(data[c]).map(([k, v]) => [k, JSON.parse(JSON.stringify(v))]), false));
   const save = c => { try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {} bc && bc.postMessage({c, v:data[c]}); emit(c); };
@@ -1058,6 +1075,37 @@ Object.assign(BUILD, {
   },
 });
 Object.assign(BUILD, {
+  shrine() {
+    const m = M().box(.84, .06, .84, '#d8d2c4', 0, 0, 0).box(.6, .06, .6, '#c9c1b1', 0, .06, 0);
+    for (const [x, z] of [[-.22, -.22], [.22, -.22], [-.22, .22], [.22, .22]]) m.cyl(.04, .05, .5, '#f1ece2', x, .12, z, {seg:8});
+    return m.prism(.62, .2, .62, '#4f9c5e', 0, .62, 0).cyl(.12, .15, .1, '#c9c1b1', 0, .12, 0, {seg:10}).ball(.1, '#7fe9ff', 0, .32, 0, {d:1}).ball(.05, '#ff9ab8', -.3, .1, .32).ball(.05, '#ffd23f', .3, .1, .32).geo();
+  },
+  apiary() {
+    const m = M().box(.9, .02, .9, '#7fd37b', 0, 0, 0);
+    for (const [x, z] of [[-.22, -.12], [.05, -.18], [.28, -.08]]) m.box(.16, .1, .14, '#ffd23f', x, .02, z).box(.15, .1, .13, '#f2b500', x, .12, z).box(.18, .03, .16, '#fff8e0', x, .22, z);
+    for (let i = 0; i < 8; i++) m.ball(.035, ['#ff5f8a', '#a259ff', '#ffffff', '#ffc23d'][i % 4], -.35 + i * .1, .05, .3);
+    return m.geo();
+  },
+  bench2() {
+    const m = M().box(.6, .02, .4, '#e6dccb', 0, 0, 0).box(.4, .04, .14, '#c0563f', 0, .14, 0).box(.04, .14, .1, '#5a3520', -.17, 0, 0).box(.04, .14, .1, '#5a3520', .17, 0, 0);
+    m.ball(.1, '#ff5f8a', -.06, .34, -.06, {d:1}).ball(.1, '#ff5f8a', .06, .34, -.06, {d:1}).cone(.14, .18, '#ff5f8a', 0, .25, -.06, {rx:Math.PI, mid:1, seg:10});
+    return m.cyl(.015, .02, .5, '#2f3a4a', .26, 0, .12).box(.07, .08, .07, '#ffe48a', .26, .5, .12).ball(.04, '#ff5f8a', -.24, .04, .14).ball(.04, '#ffffff', -.18, .04, .16).geo();
+  },
+  observatory() {
+    return M().box(.56, .34, .56, '#f1ece2', 0, 0, 0).cyl(.3, .3, .06, '#c9c1b1', 0, .34, 0, {seg:14}).ball(.28, '#d9e3ef', 0, .4, 0, {d:2, sc:[1, .9, 1]})
+      .box(.08, .32, .04, '#2f3a4a', 0, .46, .22, {rx:-.5}).cyl(.03, .04, .3, '#5b6270', .02, .52, .1, {rx:-1, mid:1}).box(.12, .2, .02, '#5a3520', 0, 0, .285).geo();
+  },
+  nightmarket() {
+    const m = M().box(.9, .02, .9, '#e6dccb', 0, 0, 0), cols = ['#e8574a', '#3f7fd6', '#24a86e'];
+    for (let i = 0; i < 3; i++) { const x = -.28 + i * .28; m.box(.22, .14, .22, '#c9a57a', x, .02, 0).prism(.26, .12, .26, cols[i], x, .26, 0, {ry:Math.PI / 2}).box(.02, .26, .02, '#5a3520', x - .11, 0, .11).box(.02, .26, .02, '#5a3520', x + .11, 0, .11); }
+    for (let i = 0; i < 7; i++) m.ball(.025, i % 2 ? '#ffe48a' : '#ff9ab8', -.38 + i * .127, .42 - Math.abs(i - 3) * .02, .2);
+    return m.geo();
+  },
+  circle() {
+    const m = M().box(.96, .02, .96, '#9bc96f', 0, 0, 0);
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; m.box(.1, .4 + (i % 2) * .12, .08, '#b7bdb3', Math.sin(a) * .34, 0, Math.cos(a) * .34, {ry:a}).box(.11, .02, .09, '#7fe9ff', Math.sin(a) * .34, .4 + (i % 2) * .12, Math.cos(a) * .34, {ry:a}); }
+    return m.cyl(.12, .14, .08, '#b7bdb3', 0, 0, 0, {seg:10}).ball(.08, '#7fe9ff', 0, .2, 0, {d:1}).geo();
+  },
   lantern() { return M().box(.16, .03, .16, '#cfd3da', 0, 0, 0).cyl(.018, .025, .5, '#2f3a4a', 0, 0, 0, {seg:6}).box(.11, .13, .11, '#ffe48a', 0, .5, 0).cone(.1, .08, '#2f3a4a', 0, .63, 0, {seg:4, ry:Math.PI / 4}).geo(); },
   lookout() {
     const m = M(); for (const [x, z] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) m.box(.05, .9, .05, '#8a5a3c', x, 0, z);
@@ -1379,6 +1427,8 @@ function syncGlows() {
     if (t.t === 'lantern' || t.t === 'k_lamp') add(x + .5 + (t.t === 'k_lamp' ? -.16 : 0), by + (t.t === 'lantern' ? .56 : .76), y + .5, 1.1);
     else if (t.t === 'street' && (x + y) % 2 === 0) add(x + .5 + .4, by + .45, y + .5 + .4, .7);
     else if (t.t === 'lighthouse') add(x + .5, by + 1.05, y + .5, 2.4);
+    else if (t.t === 'shrine' || t.t === 'circle') add(x + .5, by + .3, y + .5, 1.6, CYANMAT);
+    else if (t.t === 'nightmarket') { for (let i = 0; i < 3; i++) add(x + .22 + i * .28, by + .4, y + .7, .6); }
     else if (d.pop || d.jobs || t.t === 'tower' || t.t === 'station') {
       const h = o ? o.mesh.geometry.boundingBox.max.y : .5, r = o ? o.mesh.rotation.y : 0, fx = Math.sin(r) * .36, fz = Math.cos(r) * .36;
       const floors = t.t === 'apartment' ? [.35, .62, .9, 1.17] : [Math.min(.24, h * .4)];
@@ -1639,9 +1689,53 @@ function updateOpen(initial) {
   if (!initial && S.ready) for (const k of added) { const [cx, cy] = k.split('_').map(Number), rp = chunkReport(cx, cy); toast(`Scout's report from the ${rp.dir}: ${rp.text}`); }
   refresh();
 }
+// ---------- the Almanac: secret recipes ----------
+const tileAt_ = (x, y) => S.tiles.get(x + '_' + y);
+const isT = (x, y, ...ts) => { const t = tileAt_(x, y); return !!t && !t.off && ts.includes(t.t); };
+function recipeFound(id) {
+  for (const [k, t] of S.tiles) {
+    if (t.off) continue; const [x, y] = k.split('_').map(Number), nb = D4.map(([a, b]) => [x + a, y + b]);
+    if (id === 'shrine' && t.t === 'fountain' && nb.every(p => isT(...p, 'park'))) return true;
+    if (id === 'apiary' && t.t === 'orchard' && nb.filter(p => isT(...p, 'park')).length >= 2) return true;
+    if (id === 'sweethearts' && B[t.t].keep && nb.some(p => { const o = tileAt_(...p); return o && B[o.t].keep && o.by && t.by && o.by !== t.by; })) return true;
+    if (id === 'observatory' && t.t === 'lookout' && terr(x, y) === 'h') return true;
+    if (id === 'market' && t.t === 'shop' && ((isT(x + 1, y, 'shop') && isT(x + 2, y, 'shop')) || (isT(x, y + 1, 'shop') && isT(x, y + 2, 'shop')))) return true;
+  }
+  return false;
+}
+function checkRecipes() {
+  if (!S.ready || !S.canWrite) return;
+  for (const r of RECIPES) if (!S.discoveries.has(r.id) && recipeFound(r.id)) {
+    const doc = {by:S.uid, at:now()}; S.discoveries.set(r.id, doc); write('discoveries', r.id, doc).catch(writeFail);
+    celebrateDiscovery(r, S.uid);
+  }
+}
+function celebrateDiscovery(r, by) {
+  confetti(); const sec = Object.keys(B).find(k => B[k].secret === r.id);
+  modal(`<img alt="" src="${THUMB[sec] || ''}"><h2>A discovery!</h2><p>${by === S.uid ? 'You' : esc(nm(by))} found the secret of the <b>${esc(r.n)}</b>: ${esc(r.how)}.</p><blockquote>“${esc(r.hint)}”</blockquote><p class="hint">It's in the Almanac, and you can now build it.</p><button class="btn" id="mclose">Wonderful</button>`);
+  $('#mclose').onclick = closeModal; tick(); refresh();
+}
+function ingestDiscoveries(list) {
+  const before = S.discoveries, m = new Map();
+  for (const [id, d] of list) if (RECIPES.some(r => r.id === id) || id === 'stones') m.set(id, {by:String((d && d.by) || ''), at:num(d && d.at)});
+  S.discoveries = m;
+  if (S.ready) for (const [id, d] of m) if (!before.has(id) && d.by !== S.uid) { const r = RECIPES.find(x => x.id === id); if (r) celebrateDiscovery(r, d.by); }
+  resolveNames([...m.values()].map(d => d.by)); refresh();
+}
+// how many hints the town has learned: one per region explored, one per 4 puzzle stars, plus hints from bottles
+function hintsKnown() { const st = (S.me.stars || 0) + [...S.players].filter(([id]) => id !== S.uid).reduce((a, [, p]) => a + (p.stars || 0), 0); return S.open.size + Math.floor(st / 4) + [...S.finds.values()].filter(f => f.kind === 'hint').length; }
+function recipeOrder() { const r = rng(hashStr('recipes:' + S.cid)), o = RECIPES.slice(); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; }
+function renderAlmanac() {
+  const order = recipeOrder(), hk = hintsKnown(), found = RECIPES.filter(r => S.discoveries.has(r.id)).length;
+  $('#almanac').innerHTML = `<p class="hint">${found} of ${RECIPES.length} secrets found. Some buildings are never listed: arrange the town just so and they appear. Hints come from exploring, Market Match stars and messages in bottles.</p>
+    <div class="list">${order.map((r, i) => { const d = S.discoveries.get(r.id), sec = Object.keys(B).find(k => B[k].secret === r.id);
+      return d ? `<div class="item"><img alt="" src="${THUMB[sec] || ''}"><div><span class="who">${esc(r.n)}</span><q>${esc(r.how[0].toUpperCase() + r.how.slice(1))} · found by ${esc(nm(d.by))}</q></div><span class="when">${ago(d.at)}</span></div>`
+        : `<div class="item" style="grid-template-columns:36px 1fr"><b class="d" style="font-size:22px;text-align:center;color:#c9b285">?</b><div><span class="who">???</span><q>${i < hk ? '“' + esc(r.hint) + '”' : 'Not yet learned'}</q></div></div>`; }).join('')}</div>`;
+}
+
 // ---------- the council ----------
 const decided = (m, c) => S.decisions.has(m) && S.decisions.get(m).c === c;
-function known(ty) { const d = B[ty]; if (!d) return false; if (d.dec) return decided(d.dec[0], d.dec[1]); if (d.decAny) return S.decisions.has(d.decAny); return true; }
+function known(ty) { const d = B[ty]; if (!d) return false; if (d.secret) return d.secret !== 'stones' && S.discoveries.has(d.secret); if (d.dec) return decided(d.dec[0], d.dec[1]); if (d.decAny) return S.decisions.has(d.decAny); return true; }
 function councillors() {
   const live = new Set(S.peers.map(p => p.by)), ids = new Set([S.uid]);
   for (const [id, p] of S.players) if (live.has(id) || now() - (p.lastSeen || p.joined || now()) < 14 * 86400000) ids.add(id);
@@ -1823,7 +1917,7 @@ const THUMB = {};
   const ts = new THREE.Scene(); ts.add(new THREE.HemisphereLight('#fff', '#6d8f5f', .85)); const dl = new THREE.DirectionalLight('#fff1d6', .75); dl.position.set(3, 5, 2); ts.add(dl);
   const tc = new THREE.PerspectiveCamera(30, 144 / 128, .1, 50);
   const base = new THREE.Mesh(M().box(1, .1, 1, '#8fd16a', 0, -.1, 0).box(1.04, .25, 1.04, '#a6763f', 0, -.35, 0).geo(), MAT);
-  for (const t of [...ORDER, ...KEEPS, 'lot']) {
+  for (const t of [...ORDER, ...KEEPS, 'lot', 'circle']) {
     const mesh = new THREE.Mesh(getGeo(t, 0, netType(t) ? 5 : 0, 0), MAT); addSpin(mesh, t);
     ts.add(mesh, base);
     const bb = mesh.geometry.boundingBox, h = Math.max(bb.max.y, .3), d = 1.3 + h * 1.2;
@@ -1998,7 +2092,7 @@ function renderTown() {
     <div class="hint" style="margin:0"><b>${LEVELS[li].n}</b>${nx ? ` · ${nx.p - pop} more people to become a ${nx.n}` : ' · the biggest it gets'}</div>
     <div class="bar"><i style="width:${nx ? clamp((pop - LEVELS[li].p) / (nx.p - LEVELS[li].p) * 100, 2, 100) : 100}%"></i></div>
     <p class="hint cost" style="justify-content:flex-start;font-size:14px;margin:6px 0 12px">Town makes ${RES.map(k => `${ICON[k]}${fmt(rate[k])}`).join(' ')} per minute, even while you're away.</p>`;
-  renderEcon();
+  renderEcon(); renderAlmanac();
   const ev = [];
   for (const t of S.tiles.values()) if (!netType(t.t) && t.t !== 'lot' && !B[t.t].keep) ev.push([t.at, t.by, `built ${B[t.t].n.toLowerCase()}`]);
   for (const g of S.gifts.values()) { ev.push([g.at, g.by, 'hid a surprise somewhere']); if (g.foundBy) ev.push([g.foundAt, g.foundBy, `found ${g.by === S.uid ? 'your' : nm(g.by) + "'s"} ${B[g.k].n.toLowerCase()}`]); }
@@ -2006,6 +2100,7 @@ function renderTown() {
   for (const [id, u] of S.unlocks) ev.push([u.at, u.by, `unlocked the ${B[id].n.toLowerCase()} blueprint`]);
   for (const v of S.votes.values()) { const m = MOTIONS.find(x => x.id === v.m), o = m && m.opts.find(x => x.id === v.c); if (o) ev.push([v.at, v.by, `voted for ${o.n.toLowerCase()}`]); }
   for (const [k, e] of S.exps) { ev.push([e.at, e.by, `sent a scout ${compass(...k.split('_').map(Number))}`]); }
+  for (const [id, d] of S.discoveries) { const r = RECIPES.find(x => x.id === id); ev.push([d.at, d.by, r ? `discovered the ${r.n}` : 'woke the old stones']); }
   ev.sort((a, b) => b[0] - a[0]);
   $('#feed').innerHTML = ev.length ? `<div class="list">${ev.slice(0, 12).map(([at, by, txt]) => `<div class="item"><i class="pip" style="background:${colOf(by)}"></i><div><span class="who">${esc(nm(by))}</span> ${esc(txt)}</div><span class="when">${ago(at)}</span></div>`).join('')}</div>` : '<div class="empty">Nothing built yet. The first road is the hardest.</div>';
   const found = [...S.gifts.values()].filter(g => g.foundBy).sort((a, b) => b.foundAt - a.foundAt);
@@ -2017,7 +2112,7 @@ function tick() {
   const {r, pop, rate} = totals(now());
   for (const k of RES) {
     $('#r-' + k).textContent = r[k] < 0 ? '−' + fmt(-r[k]) : fmt(r[k]);
-    $('#rr-' + k).textContent = (rate[k] < 0 ? '−' + fmt(-rate[k]) : '+' + fmt(rate[k])) + '/min';
+    const ra = Math.abs(rate[k]); $('#rr-' + k).textContent = (rate[k] < -.05 ? '−' : '+') + (ra < 10 ? (Math.round(ra * 10) / 10).toString() : fmt(ra)) + '/min';
     $('#r-' + k).style.color = r[k] < 0 ? '#d63b2a' : '';
     if (lastR && Math.floor(r[k]) - Math.floor(lastR[k]) >= 1) { const c = document.querySelector(`.chip[data-r="${k}"]`); c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
   }
@@ -2072,7 +2167,7 @@ function ingestTiles(list) {
     if (!inGrid(x, y) || !d || !B[d.t]) continue;
     m.set(id, {t:d.t, by:String(d.by || ''), at:Math.min(+d.at || t0, t0), clr:d.clr ? 1 : 0, gift:d.gift ? String(d.gift) : '', off:d.off ? 1 : 0, svc:Math.min(+d.svc || 0, t0)});
   }
-  S.tiles = m; engineRecompute(); syncTiles(); refresh();
+  S.tiles = m; engineRecompute(); syncTiles(); refresh(); checkRecipes();
   resolveNames([...m.values()].map(t => t.by));
 }
 const num = v => Number.isFinite(+v) ? +v : 0;
@@ -2137,7 +2232,7 @@ function onReady() {
   if (!S.meta.v3 && S.canWrite) { S.meta.v3 = S.tiles.size ? now() : 1; metaCh = true; }
   if (metaCh) S.store.setMeta({...S.meta}).catch(() => {});
   ENG.epoch = S.meta.v2 || 1; ENG.v3 = S.meta.v3 || 1; ENG.groups = []; engineRecompute(); updateOpen(true);
-  S.meLoaded = true; S.ready = true; S.lvl = lvlOf(totals(now()).pop);
+  S.meLoaded = true; S.ready = true; setTimeout(checkRecipes, 500); S.lvl = lvlOf(totals(now()).pop);
   S.me.lastSeen = now(); saveMe();
   showBanner(); refresh();
   if (S.prevSeen && now() - S.prevSeen > 5 * 60000) welcomeBack(S.prevSeen);
@@ -2211,7 +2306,7 @@ async function serverGate() {
   return uid;
 }
 function serverLink(cid, uid) {
-  const COLS = ['tiles','players','gifts','claims','unlocks','votes','decisions','expeditions','meta'];
+  const COLS = ['tiles','players','gifts','claims','unlocks','votes','decisions','expeditions','discoveries','finds','mysteries','meta'];
   const cache = {}, subs = {}; COLS.forEach(c => { cache[c] = new Map(); subs[c] = []; });
   const pend = new Map(), peerH = [], evH = {};
   let ws = null, open = false, closed = false, retry = 500, queue = [], seq = 0, peers = [], mine = {}, me = '';
@@ -2289,7 +2384,7 @@ async function connect(cid) {
   peerMarks.forEach(pm => { scene.remove(pm.mesh); pm.el.remove(); }); peerMarks.clear();
   objs.forEach(o => scene.remove(o.mesh)); objs.clear();
   Object.assign(S, {cid, uid:c.uid, user:c.user, canWrite:c.canWrite, tiles:new Map(), players:new Map(), gifts:new Map(), meta:{name:''},
-    claims:new Map(), unlocks:new Map(), me:{banked:{c:0,w:0,s:0,j:0}, lastSeen:0, joined:0, sparks:0, stars:0, best:0, tk:TK_MAX, tkAt:0, runs:0}, meLoaded:false, prevSeen:0, ready:false, ready3:{tiles:false, players:false, gifts:false, meta:false}, peers:[], votes:new Map(), decisions:new Map(), exps:new Map(), open:new Set(), tabled:new Set(), tabledInit:false, lvl:-1, hide:null, seenGift:new Map(), room:null, slow:false});
+    claims:new Map(), unlocks:new Map(), me:{banked:{c:0,w:0,s:0,j:0}, lastSeen:0, joined:0, sparks:0, stars:0, best:0, tk:TK_MAX, tkAt:0, runs:0}, meLoaded:false, prevSeen:0, ready:false, ready3:{tiles:false, players:false, gifts:false, meta:false}, peers:[], votes:new Map(), decisions:new Map(), exps:new Map(), discoveries:new Map(), finds:new Map(), myst:new Map(), open:new Set(), tabled:new Set(), tabledInit:false, lvl:-1, hide:null, seenGift:new Map(), room:null, slow:false});
   S.mode = c.db ? 'cloud' : c.server ? 'server' : 'local';
   let link = null; if (c.server) { link = serverLink(cid, c.uid); try { S.me.name = localStorage.getItem('ttt-name') || ''; } catch (e) {} }
   S.store = c.db ? cloudStore(c.db, cid) : link ? link.store : localStore(cid);
@@ -2307,6 +2402,7 @@ async function connect(cid) {
   S.unsubs.push(S.store.watch('votes', l => ingestVotes(l), err));
   S.unsubs.push(S.store.watch('decisions', l => ingestDecisions(l), err));
   S.unsubs.push(S.store.watch('expeditions', l => ingestExps(l), err));
+  S.unsubs.push(S.store.watch('discoveries', l => ingestDiscoveries(l), err));
   S.unsubs.push(S.store.watchMeta(m => { S.meta = {name:String((m && m.name) || '').slice(0, 32), v2:num(m && m.v2), v3:num(m && m.v3)}; if (S.meta.v3 && S.meta.v3 !== ENG.v3) { ENG.v3 = S.meta.v3; ENG.groups = []; } $('#cityName').textContent = S.meta.name || 'Our Little Town'; if (S.meta.v2 && S.meta.v2 !== ENG.epoch) { ENG.epoch = S.meta.v2; ENG.groups = []; engineRecompute(); } markReady('meta', false); refresh(); }, err));
   try { S.room = link ? link.room : c.db && c.room ? await c.room.join('town-' + cid) : (!c.db ? localRoom(cid, c.uid) : null); } catch (e) { S.room = null; }
   if (S.room) {
