@@ -1950,8 +1950,14 @@ function takePostcard() {
     g.fillText('With love from ' + names.join(' & '), pad + 6, Hc - capH + 118);
     g.fillStyle = '#ff6b4a'; g.beginPath(); g.arc(Wc - pad - 44, Hc - capH + 60, 30, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.font = '700 30px Fredoka, sans-serif'; g.textAlign = 'center'; g.fillText('♥', Wc - pad - 44, Hc - capH + 71);
     const url = c.toDataURL('image/jpeg', .9), fname = 'postcard-' + (S.meta.name || 'town').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.jpg';
-    modal(`<h2>A postcard</h2><img class="pc" alt="Postcard of your town" src="${url}"><p class="hint">On a phone, press and hold the picture to save it.</p><div class="rowb" style="justify-content:center;margin:0"><a class="btn" id="pcSave" href="${url}" download="${fname}" style="text-decoration:none">Save</a><button class="btn alt" id="mclose">Close</button></div>`);
+    const inClaude = !!(window.claude && window.claude.use);
+    modal(`<h2>A postcard</h2><img class="pc" alt="Postcard of your town" src="${url}"><p class="hint">On a phone, you can also press and hold the picture to save it.</p><div class="rowb" style="justify-content:center;margin:0">${inClaude ? '<button class="btn" id="pcSave">Save</button>' : `<a class="btn" id="pcSave" href="${url}" download="${fname}" style="text-decoration:none">Save</a>`}<button class="btn alt" id="mclose">Close</button></div>`);
     $('#mclose').onclick = closeModal; sound('bottle');
+    if (inClaude) $('#pcSave').onclick = async () => {
+      const dl = await window.claude.use('downloads').catch(() => null);
+      if (!dl) return toast('Saving isn\'t available here. Press and hold the picture instead.');
+      try { const blob = await (await fetch(url)).blob(); await dl.save({filename:fname, data:blob}); toast('Postcard saved'); } catch (e) { if (e && e.code !== 'cancelled' && e.code !== 'declined') toast('The postcard was not saved'); }
+    };
   };
   img.src = shot;
 }
