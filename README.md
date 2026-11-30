@@ -54,7 +54,7 @@ Then open `http://<homelab-ip>:2323`. Everyone on that address builds the same t
 
 Without Docker: `cd server && npm ci && PUBLIC_DIR=../dist node server.js` (needs Node 22.13+).
 
-**Server rules:** each player can write only their own ledger and their own votes, council decisions can't be overwritten, documents are capped at 64 KB and towns at 5,000 documents, and each connection is rate-limited. The server doesn't enforce game rules, so it's meant for people you trust, like everything else on a homelab.
+**Server rules:** each player can write only their own ledger and their own votes, council decisions can't be overwritten, documents are capped at 64 KB and towns at 20,000 documents, and each connection is rate-limited. The server doesn't enforce game rules, so it's meant for people you trust, like everything else on a homelab.
 
 ## Files
 - `index.html`: the whole game. It runs as a claude.ai artifact with the `db`, `user` and `room` capabilities, which gives it real multiplayer.

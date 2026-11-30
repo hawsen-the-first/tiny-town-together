@@ -47,7 +47,7 @@ const WRITE_ONCE = new Set(['decisions', 'discoveries', 'finds', 'mysteries']); 
 const TOPICS = new Set(['wave', 'wish']);
 const ID_RE = /^[A-Za-z0-9_.~:@+-]{1,64}$/;
 const TOWN_RE = /^[a-z0-9-]{1,24}$/;
-const MAX_DOCS_PER_TOWN = 5000;
+const MAX_DOCS_PER_TOWN = 20000; // tiles plus a few small daily records (bottles, duets, trades…) for years of play
 
 // One player per name on this server, matched ignoring case and extra spaces.
 const nameKey = n => String(n || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
