@@ -173,7 +173,9 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
 .cats button{flex:none;font:600 14px Fredoka,sans-serif;padding:6px 12px;border-radius:999px;background:#f1e6cf;color:var(--soft);min-height:36px}
 .cats button[aria-pressed=true]{background:var(--ink);color:#fff}
 #layersBtn{position:absolute;right:max(16px,env(safe-area-inset-right,0px));width:44px;height:44px;border-radius:50%;background:#fffaf0ee;box-shadow:0 2px 0 #0000001a;display:grid;place-items:center;color:var(--ink);z-index:2}
-#layersBtn svg{width:24px;height:24px}
+#layersBtn svg,#camBtn svg{width:24px;height:24px}
+#camBtn{position:absolute;right:max(16px,env(safe-area-inset-right,0px));width:44px;height:44px;border-radius:50%;background:#fffaf0ee;box-shadow:0 2px 0 #0000001a;display:grid;place-items:center;color:var(--ink);z-index:2}
+#modal img.pc{width:100%;height:auto;border-radius:6px;margin:0 0 12px;box-shadow:0 4px 14px #0003}
 #layersBtn[aria-expanded=true],#layersBtn.on{background:var(--ink);color:#fff}
 #layersMenu{position:absolute;right:max(16px,env(safe-area-inset-right,0px));background:var(--card);border-radius:16px;padding:6px;display:grid;gap:4px;box-shadow:0 6px 20px #1f2d3d33;z-index:3}
 #layersMenu button{font:600 15px Fredoka,sans-serif;padding:8px 16px;border-radius:10px;text-align:left;min-height:40px}
@@ -242,6 +244,7 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
   </header>
 
   <button id="layersBtn" aria-label="Map layers" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
+  <button id="camBtn" aria-label="Take a postcard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <div id="layersMenu" hidden><button data-ov="water">Water</button><button data-ov="power">Power</button><button data-ov="jobs">Jobs</button><button data-ov="traffic">Traffic</button><button data-ov="">Off</button></div>
   <div id="legend" hidden></div>
   <div id="sheet" hidden></div>
@@ -1235,7 +1238,7 @@ function seasonNow() { const m = (new Date().getMonth() + (SOUTH ? 6 : 0)) % 12;
 const SEASON_COL = {
   winter:{g:['#e8eff2','#e1e9ee','#eef4f6'], f:['#dbe5e8','#d5e0e4','#e1eaed'], h:['#e4ecf0','#dde7ec','#eaf1f4'], m:['#cfd9d6','#c9d4d1','#d5dedb'], x:['#e4ecef','#dde6ea','#eaf1f3']},
   spring:{g:['#98dc72','#91d66b','#9fe079'], f:['#7cc25b','#76bc55','#82c862']},
-  autumn:{g:['#a9bd5c','#a2b656','#b0c362'], f:['#8fa04a','#899a45','#95a64f'], h:['#9fb255','#99ac50','#a5b85a']},
+  autumn:{g:['#93a24c','#8c9b46','#99a852'], f:['#7a8a3e','#74843a','#809043'], h:['#8a9a48','#849443','#90a04d']},
   summer:{},
 };
 let SEASON = 'summer';
@@ -1917,6 +1920,33 @@ function renderMemories() {
     : '<div class="empty">When you\'re both here after dark, light a wish lantern together from Who\'s here. Your wishes are kept here.</div>';
 }
 
+// ---------- postcards: a framed snapshot of your town ----------
+function takePostcard() {
+  const hid = [sel, ghost, hideMark].filter(o => o.visible); hid.forEach(o => { o.visible = false; });
+  const ov = OV.mesh && OV.mesh.visible; if (OV.mesh) OV.mesh.visible = false;
+  renderer.render(scene, camera); const shot = renderer.domElement.toDataURL('image/png');
+  hid.forEach(o => { o.visible = true; }); if (OV.mesh) OV.mesh.visible = ov;
+  const img = new Image();
+  img.onload = () => {
+    const Wc = 1200, Hc = 860, pad = 28, capH = 150, c = document.createElement('canvas'); c.width = Wc; c.height = Hc; const g = c.getContext('2d');
+    g.fillStyle = '#fffaf0'; g.fillRect(0, 0, Wc, Hc);
+    const bw = Wc - pad * 2, bh = Hc - pad * 2 - capH, sc = Math.max(bw / img.width, bh / img.height), sw = bw / sc, shh = bh / sc;
+    g.drawImage(img, (img.width - sw) / 2, (img.height - shh) * .42, sw, shh, pad, pad, bw, bh);
+    g.strokeStyle = '#ecdfc6'; g.lineWidth = 3; g.strokeRect(pad, pad, bw, bh);
+    const names = councillors().map(u => u === S.uid ? (S.me.name || (NAMES.get(u) || {}).name || 'You') : nm(u)), tp = totals(now()).pop;
+    g.fillStyle = '#1f2d3d'; g.font = '600 50px Fredoka, Nunito, sans-serif'; g.fillText('Greetings from ' + (S.meta.name || 'Our Little Town'), pad + 6, Hc - capH + 30);
+    g.fillStyle = '#5d6b7b'; g.font = '500 28px Nunito, sans-serif';
+    g.fillText(`${new Date().toLocaleDateString(undefined, {day:'numeric', month:'long', year:'numeric'})} · ${SEASON} · a ${LEVELS[lvlOf(tp)].n.toLowerCase()} of ${tp}`, pad + 6, Hc - capH + 80);
+    g.fillText('With love from ' + names.join(' & '), pad + 6, Hc - capH + 118);
+    g.fillStyle = '#ff6b4a'; g.beginPath(); g.arc(Wc - pad - 44, Hc - capH + 60, 30, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.font = '700 30px Fredoka, sans-serif'; g.textAlign = 'center'; g.fillText('♥', Wc - pad - 44, Hc - capH + 71);
+    const url = c.toDataURL('image/jpeg', .9), fname = 'postcard-' + (S.meta.name || 'town').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.jpg';
+    modal(`<h2>A postcard</h2><img class="pc" alt="Postcard of your town" src="${url}"><p class="hint">On a phone, press and hold the picture to save it.</p><div class="rowb" style="justify-content:center;margin:0"><a class="btn" id="pcSave" href="${url}" download="${fname}" style="text-decoration:none">Save</a><button class="btn alt" id="mclose">Close</button></div>`);
+    $('#mclose').onclick = closeModal; sound('bottle');
+  };
+  img.src = shot;
+}
+$('#camBtn').onclick = takePostcard;
+
 // ---------- the daily duet: a small challenge each of you does your half of ----------
 const DUETS = [
   {k:'built', need:5, t:'Each of you builds five things today.'},
@@ -2196,7 +2226,7 @@ function confetti() {
   }
 }
 function placeFloating() {
-  $('#layersBtn').style.top = (coverTop + 10) + 'px'; $('#layersMenu').style.top = (coverTop + 60) + 'px'; $('#legend').style.top = (coverTop + 10) + 'px';
+  $('#layersBtn').style.top = (coverTop + 10) + 'px'; $('#camBtn').style.top = (coverTop + 62) + 'px'; $('#layersMenu').style.top = (coverTop + 114) + 'px'; $('#legend').style.top = (coverTop + 10) + 'px';
   const sh = $('#sheet'), ts = $('#toast'), base = coverBot + 12;
   sh.style.bottom = base + 'px';
   sh.style.left = ts.style.left = coverRight ? `calc(50% - ${coverRight / 2}px)` : '';

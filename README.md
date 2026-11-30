@@ -98,6 +98,7 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
   - Winter brings snow-covered ground, snow-capped pines and falling snow.
   - Spring brings blossom trees and drifting petals.
   - Autumn brings golden grass, orange and red trees, and falling leaves.
+- **Postcards.** The camera button under the layers button takes a framed snapshot of your town, captioned "Greetings from…" with the date, season and both your names. Save it, or long-press it on a phone.
 - **Sound effects.** Soft synthesised chimes play for discoveries, bottles, the waking stones and the bell. You can switch them off in the Town tab.
 - **The daily duet.** A small challenge every day that each of you does your own half of: build five things, win a Market Match round, hide or find a surprise, send a scout, or repair something.
   - When you've both done your part, either of you collects the reward for the town.
