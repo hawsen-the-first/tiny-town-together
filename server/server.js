@@ -72,7 +72,10 @@ function login({ name, uid, takeover }) {
 // unchanged), votes move across, buildings/gifts/scouts are re-credited, and the old id is retired so a
 // device still holding it is sent back to the name prompt.
 function mergePlayers(from, into) {
-  if (!ID_RE.test(from) || !ID_RE.test(into) || from === into) return { ok: false, error: 'bad ids' };
+  if (!ID_RE.test(from) || !ID_RE.test(into) || from === into) return { ok: false, error: 'Give two different player ids: from=...&into=...' };
+  const known = id => q.userByUid.get(id) || q.allPlayers.all().some(r => r.id === id);
+  if (!known(from)) return { ok: false, error: `No player with id ${from}. See /api/admin/players` };
+  if (!known(into)) return { ok: false, error: `No player with id ${into}. See /api/admin/players` };
   const t = Date.now(), towns = new Set(), report = { from, into, towns: [], moved: 0 };
   const put = (town, col, id, data) => { q.put.run(town, col, id, JSON.stringify(data), t); broadcast(town, { t: 'put', col, id, data }); towns.add(town); };
   const del = (town, col, id) => { q.del.run(town, col, id); broadcast(town, { t: 'del', col, id }); towns.add(town); };
@@ -177,17 +180,19 @@ const server = http.createServer((req, res) => {
   }
   if (url.pathname.startsWith('/api/admin/')) {
     const send = (code, body) => res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body, null, 1));
-    if (!ADMIN_KEY) return send(404, { ok: false, error: 'Set ADMIN_KEY on the server to use admin commands' });
-    if (!adminOk(url.searchParams.get('admin') || req.headers['x-admin-key'])) return send(401, { ok: false });
-    const op = url.pathname.slice('/api/admin/'.length);
-    if (op === 'players' && req.method === 'GET') return send(200, { players: listPlayers() });
-    if (op === 'dedupe' && req.method === 'POST') {
+    if (!ADMIN_KEY) return send(503, { ok: false, error: 'Admin commands are off. Add ADMIN_KEY=... to .env next to compose.yaml, then run: docker compose up -d' });
+    if (!adminOk(url.searchParams.get('admin') || req.headers['x-admin-key'])) return send(401, { ok: false, error: 'Wrong or missing admin key (?admin=...)' });
+    const op = url.pathname.slice('/api/admin/'.length).replace(/\/+$/, ''), post = req.method === 'POST';
+    const needPost = () => send(405, { ok: false, error: `This changes data, so it needs POST: curl -X POST "${url.pathname}?${url.searchParams}"` });
+    if (op === 'players') return send(200, { players: listPlayers() });
+    if (op === 'dedupe') {
       const plan = dedupePlan();
-      if (url.searchParams.get('apply') !== '1') return send(200, { preview: true, plan, hint: 'Add &apply=1 to merge these.' });
+      if (url.searchParams.get('apply') !== '1') return send(200, { preview: true, plan, hint: plan.length ? 'To merge these: POST with &apply=1' : 'No duplicate names found.' });
+      if (!post) return needPost();
       return send(200, { applied: plan.map(p => mergePlayers(p.from, p.into)) });
     }
-    if (op === 'merge' && req.method === 'POST') return send(200, mergePlayers(url.searchParams.get('from') || '', url.searchParams.get('into') || ''));
-    return send(404, { ok: false, error: 'Unknown admin command' });
+    if (op === 'merge') { if (!post) return needPost(); return send(200, mergePlayers(url.searchParams.get('from') || '', url.searchParams.get('into') || '')); }
+    return send(404, { ok: false, error: 'Unknown admin command. Try: players, dedupe, merge' });
   }
   if (url.pathname === '/api/export') {
     // Backup: GET /api/export?town=home&key=... returns every document in that town as JSON.
