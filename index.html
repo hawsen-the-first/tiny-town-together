@@ -809,7 +809,7 @@ function mutate(changes, refund) {
   });
 }
 function sparks() {
-  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0) + (S.discoveries.has('bell') ? 6 : 0) + (S.discoveries.has('wreck') ? 8 : 0) + (S.discoveries.has('chest') ? 12 : 0) + [...S.finds.values()].filter(f => f.kind === 'sparks').length * 3 + [...S.finds.values()].filter(f => f.kind === 'duet').length * 2 + [...S.finds.values()].filter(f => f.kind === 'fest').length * 4 + [...S.finds].filter(([, f]) => f.kind === 'trade').reduce((a, [id, f]) => { const o = caravanOffers(+id.slice(5).split('-')[0])[f.i]; return a + ((o && o.get.sp) || 0); }, 0);
+  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0) + (S.discoveries.has('bell') ? 6 : 0) + (S.discoveries.has('wreck') ? 8 : 0) + (S.discoveries.has('chest') ? 12 : 0) + [...S.finds.values()].filter(f => f.kind === 'sparks').length * 3 + [...S.finds.values()].filter(f => f.kind === 'duet').length * 2 + [...S.finds.values()].filter(f => f.kind === 'fest').length * 4 + [...S.finds.values()].filter(f => f.kind === 'cup').length * 3 + [...S.finds].filter(([, f]) => f.kind === 'trade').reduce((a, [id, f]) => { const o = caravanOffers(+id.slice(5).split('-')[0])[f.i]; return a + ((o && o.get.sp) || 0); }, 0);
   for (const [id, p] of S.players) if (id !== S.uid) n += p.sparks;
   for (const id of S.claims.keys()) n += (CLAIM[id] && CLAIM[id].r.sp) || 0;
   for (const id of S.unlocks.keys()) n -= B[id].bp;
@@ -1855,7 +1855,7 @@ function renderAlmanac() {
 }
 
 // ---------- messages in bottles: one washes up somewhere along the water each day ----------
-const BOTTLE_GIFT = {treasure:{c:60, w:30, s:20}, note:{j:15}, hint:{j:5}, duet:{j:20}, wish:{j:30}, fest:{c:150, j:40}, pet:{j:10}};
+const BOTTLE_GIFT = {treasure:{c:60, w:30, s:20}, note:{j:15}, hint:{j:5}, duet:{j:20}, wish:{j:30}, fest:{c:150, j:40}, pet:{j:10}, cup:{c:120, j:30}};
 const NOTES = ['Whoever finds this: you are doing brilliantly. The other one owes you a cup of tea.', 'If you are reading this, look up and smile at whoever you are building this town with.',
   'I buried nothing here. But you did look, and that is half the fun.', 'Roses are red, lanes are cobbled, this town looks lovely, even if it wobbled.',
   'Note to self: one more house. Just one. Okay, two.', 'The best thing about this town is who you are building it with.',
@@ -1907,7 +1907,7 @@ function showBottle(f, mine) {
 }
 function ingestFinds(list) {
   const before = S.finds, m = new Map();
-  for (const [id, d] of list) if ((/^(b|duet|wish|pet)\d+$/.test(id) || /^dig\d+-[A-Za-z0-9_.~:@+-]{1,64}$/.test(id) || /^fest-(winter|spring|summer|autumn)-\d{4}$/.test(id) || /^trade\d+-[0-2]$/.test(id)) && d && ['hint', 'treasure', 'note', 'sparks', 'duet', 'wish', 'fest', 'trade', 'curio', 'page', 'pet', 'dig'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, p:clamp(Math.floor(num(d.p)), 1, 3), i:clamp(Math.floor(num(d.i)), 0, 2), mult:d.mult === 1.25 ? 1.25 : 1, cur:Number.isInteger(d.cur) && d.cur >= 0 && d.cur < CURIOS.length ? d.cur : -1, streak:clamp(Math.floor(num(d.streak)), 1, 99), with:String(d.with || ''), wishes:d.wishes && typeof d.wishes === 'object' ? Object.fromEntries(Object.entries(d.wishes).slice(0, 4).map(([k, v]) => [String(k), String(v || '').slice(0, 80)])) : {}});
+  for (const [id, d] of list) if ((/^(b|duet|wish|pet|cup)\d+$/.test(id) || /^dig\d+-[A-Za-z0-9_.~:@+-]{1,64}$/.test(id) || /^fest-(winter|spring|summer|autumn)-\d{4}$/.test(id) || /^trade\d+-[0-2]$/.test(id)) && d && ['hint', 'treasure', 'note', 'sparks', 'duet', 'wish', 'fest', 'trade', 'curio', 'page', 'pet', 'dig', 'cup'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, p:clamp(Math.floor(num(d.p)), 1, 3), i:clamp(Math.floor(num(d.i)), 0, 2), mult:d.mult === 1.25 ? 1.25 : 1, cur:Number.isInteger(d.cur) && d.cur >= 0 && d.cur < CURIOS.length ? d.cur : -1, streak:clamp(Math.floor(num(d.streak)), 1, 99), with:String(d.with || ''), wishes:d.wishes && typeof d.wishes === 'object' ? Object.fromEntries(Object.entries(d.wishes).slice(0, 4).map(([k, v]) => [String(k), String(v || '').slice(0, 80)])) : {}});
   S.finds = m; syncWreck(); syncDig();
   if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) { if (f.kind === 'dig') toast(`${nm(f.by)} dug at the X today. ${digState().total} of 3 done.`); else if (f.kind === 'pet') toast(`${nm(f.by)} gave ${petName()} a cuddle`); else if (f.kind === 'fest') toast(`${nm(f.by)} opened the festival! Everyone celebrates.`); else if (f.kind === 'trade') toast(`${nm(f.by)} traded with the Thornwick caravan${f.cur >= 0 ? ' and brought back a curio' : ''}`); else if (f.kind !== 'wish') toast(f.kind === 'duet' ? `${nm(f.by)} collected today's duet reward for you both!` : `${nm(f.by)} found today's message in a bottle!`); }
   syncBottle(); refresh();
@@ -1963,7 +1963,8 @@ function animateLanterns(t) {
 function renderMemories() {
   const fs = [...S.finds].filter(([, f]) => f.kind === 'fest').sort((a, b) => b[1].at - a[1].at);
   const ws = [...S.finds.values()].filter(f => f.kind === 'wish').sort((a, b) => b.at - a.at);
-  const own = curiosOwned(), album = `<div class="item" style="grid-template-columns:1fr"><div><span class="who">Curios · ${own.size} of ${CURIOS.length}${own.size >= CURIOS.length ? ' · the Curio Museum is unlocked' : ''}</span><q>${CURIOS.map((c, i) => own.has(i) ? esc(c.n) : '???').join(' · ')}</q></div></div>`;
+  const cups = [...S.finds.values()].filter(f => f.kind === 'cup').length;
+  const own = curiosOwned(), album = (cups ? `<div class="item" style="grid-template-columns:1fr"><div><span class="who">Thornwick Cups · ${cups}</span><q>Won against Thornwick, side by side.</q></div></div>` : '') + `<div class="item" style="grid-template-columns:1fr"><div><span class="who">Curios · ${own.size} of ${CURIOS.length}${own.size >= CURIOS.length ? ' · the Curio Museum is unlocked' : ''}</span><q>${CURIOS.map((c, i) => own.has(i) ? esc(c.n) : '???').join(' · ')}</q></div></div>`;
   $('#memories').innerHTML = album + ((ws.length || fs.length) ? `<div class="list">${fs.map(([id, f]) => { const p = id.split('-'); return `<div class="item" style="grid-template-columns:1fr auto"><div><span class="who">${esc(FESTS[p[1]].n)} ${p[2]}</span><q>${esc(FESTS[p[1]].say)}</q></div><span class="when">${new Date(f.at).toLocaleDateString()}</span></div>`; }).join('')}${ws.map(f => `<div class="item" style="grid-template-columns:1fr auto"><div><span class="who">Wish lanterns with ${esc(nm(f.by === S.uid ? f.with : f.by))}</span>${Object.entries(f.wishes).filter(([, v]) => v).map(([u, v]) => `<q>${esc(u === S.uid ? 'You' : nm(u))}: “${esc(v)}”</q>`).join('')}</div><span class="when">${new Date(f.at).toLocaleDateString()}</span></div>`).join('')}</div>`
     : '<div class="empty">When you\'re both here after dark, light a wish lantern together from Who\'s here. Your wishes are kept here.</div>');
 }
@@ -2154,6 +2155,36 @@ function renderGuide() {
   const done = steps.filter(s => s[1]).length; if (done === steps.length) return '';
   return `<div class="motion" style="border-color:#c9d8f0;background:#f5f8fd"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b class="d" style="font-size:17px">Getting started · ${done}/${steps.length}</b><button class="btn alt" id="guideX" style="padding:4px 10px;min-height:32px;font-size:13px">Hide</button></div>
     <div class="list" style="margin:8px 0 0;gap:3px">${steps.map(([t, ok]) => `<div style="font-size:14px;${ok ? 'color:#24a86e;text-decoration:line-through' : ''}">${ok ? '✓' : '○'} ${t}</div>`).join('')}</div></div>`;
+}
+
+// ---------- the Thornwick Cup: a weekly friendly rivalry ----------
+const WEEK = 7 * DAY, weekNo = () => Math.floor((now() + 3 * DAY) / WEEK);
+const CUPS = [
+  {k:'house', n:'houses built', f:(a, b) => [...S.tiles.values()].filter(t => t.t === 'house' && t.at >= a && t.at < b).length, base:4},
+  {k:'tree', n:'trees planted', f:(a, b) => [...S.tiles.values()].filter(t => t.t === 'tree' && t.at >= a && t.at < b).length, base:8},
+  {k:'scout', n:'scouts sent', f:(a, b) => [...S.exps.values()].filter(e => e.at >= a && e.at < b).length, base:2},
+  {k:'bottle', n:'bottles opened', f:(a, b) => [...S.finds].filter(([id, f]) => /^b\d+$/.test(id) && f.at >= a && f.at < b).length, base:3},
+  {k:'park', n:'parks made', f:(a, b) => [...S.tiles.values()].filter(t => t.t === 'park' && t.at >= a && t.at < b).length, base:3},
+  {k:'lantern', n:'lanterns lit', f:(a, b) => [...S.tiles.values()].filter(t => t.t === 'lantern' && t.at >= a && t.at < b).length, base:5},
+];
+function cupState() {
+  const w = weekNo(), a = w * WEEK - 3 * DAY, b = a + WEEK, c = CUPS[hashStr(S.cid + ':cup:' + w) % CUPS.length];
+  const theirs = c.base + hashStr(S.cid + ':cupn:' + w) % 3, ours = c.f(a, b), id = 'cup' + w;
+  return {c, theirs, ours, id, left:Math.max(0, Math.ceil((b - now()) / DAY)), won:S.finds.get(id), ready:!S.finds.has(id) && ours > theirs};
+}
+function claimCup() {
+  const s = cupState(); if (!s.ready || !S.canWrite) return;
+  const doc = {by:S.uid, at:now(), kind:'cup'}; S.finds.set(s.id, doc); write('finds', s.id, doc).catch(writeFail);
+  confetti(); sound('discover');
+  modal(`<h2>The Thornwick Cup is yours!</h2><p>${s.ours} ${esc(s.c.n)} against Thornwick's ${s.theirs}. Their mayor sends a gracious note, a dented silver cup, and a promise to win it back next week.</p><div class="rw" style="display:flex;justify-content:center;margin:0 0 14px">${ICON.c}+120 ${ICON.j}+30 ${ICON.sp}+3</div><button class="btn" id="mclose">Champions</button>`);
+  $('#mclose').onclick = closeModal; refresh();
+}
+function renderCup() {
+  const s = cupState();
+  return `<div class="motion" style="border-color:#d6c9f2;background:#faf8ff"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b class="d" style="font-size:17px">The Thornwick Cup</b><span class="hint" style="margin:0">${s.won ? 'won this week' : s.left + (s.left === 1 ? ' day' : ' days') + ' left'}</span></div>
+    <p class="hint" style="margin:4px 0 8px">This week Thornwick's mayor bets their town can beat yours at <b>${esc(s.c.n)}</b>. Beat their score before the week is out.</p>
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span class="hint" style="margin:0"><b style="color:var(--ink)">You ${s.ours}</b> · Thornwick ${s.theirs}</span>
+    ${s.won ? `<span class="ok">Won by ${esc(s.won.by === S.uid ? 'you' : nm(s.won.by))}</span>` : s.ready ? '<button class="btn" id="cupGo" style="padding:8px 14px;min-height:40px">Claim the cup</button>' : `<span class="rw">${ICON.c}120 ${ICON.j}30 ${ICON.sp}3</span>`}</div></div>`;
 }
 
 // ---------- the daily duet: a small challenge each of you does your half of ----------
@@ -2350,7 +2381,8 @@ function applyLite() {
   layout();
 }
 // ---------- what's new: a short card after each update ----------
-const WHATS_NEW = {v:'2026-11-lost-map', items:[
+const WHATS_NEW = {v:'2026-11-cup', items:[
+  ['The Thornwick Cup', 'a weekly challenge against the neighbouring town.'], ['Battery saver', 'in the Town tab settings, for warm phones.'],
   ['The Lost Map', 'a finale that ties the mysteries together. You\'ll need both your spades.'], ['Notes on buildings', 'pin a message for your partner to find.'],
   ['A town cat', 'to name and cuddle once you have a few homes.'], ['Wish lanterns', 'light them together when you\'re both here after dark.'],
   ['The Thornwick caravan', 'daily trades, plus eight curios to collect.'], ['Seasons, festivals and postcards', 'snow, blossom and keepsakes for your fridge.'],
@@ -2426,7 +2458,7 @@ function renderCouncil(pop) {
   const desk = MOTIONS.filter(m => !S.decisions.has(m.id) && !motionReady(m, pop)).slice(0, 2);
   const done = MOTIONS.filter(m => S.decisions.has(m.id));
   const av = id => `<i style="background:${colOf(id)}" title="${esc(nm(id))}">${esc((id === S.uid ? 'Y' : nm(id)).slice(0, 1).toUpperCase())}</i>`;
-  return renderGuide() + renderDuet() + renderFest() + `<p class="hint">You ${cs.length > 1 ? `and ${cs.length - 1} other councillor${cs.length > 2 ? 's' : ''} ` : ''}sit on the town council. Mayor Maple and the villagers table the big questions; <b>${need} of ${cs.length}</b> votes carry a motion, and <b>every decision is permanent</b>.</p>
+  return renderGuide() + renderDuet() + renderFest() + renderCup() + `<p class="hint">You ${cs.length > 1 ? `and ${cs.length - 1} other councillor${cs.length > 2 ? 's' : ''} ` : ''}sit on the town council. Mayor Maple and the villagers table the big questions; <b>${need} of ${cs.length}</b> votes carry a motion, and <b>every decision is permanent</b>.</p>
     ${open.map(m => { const t = tally(m.id), mine = myVote(m.id); return `<div class="motion"><div class="who"><img alt="" src="${THUMB['npc_' + (m.from || 'maple')]}"><div><b class="d" style="font-size:17px">${esc(m.t)}</b><div class="hint" style="margin:0">${esc(NPCS.find(n => n.id === (m.from || 'maple')).n)}: “${esc(m.say)}”</div></div></div>
       <div class="opts">${m.opts.map(o => { const why = optBlock(o), vs = t[o.id] || []; return `<div class="opt${mine === o.id ? ' mine' : ''}${why ? ' no' : ''}"><div class="row"><b>${esc(o.n)}</b><span class="votes">${vs.map(av).join('')}${vs.length ? ` ${vs.length}/${need}` : ''}</span></div><div class="hint" style="margin:0">${esc(o.d)}</div>
         <div class="row"><span class="unl">${o.unl.map(u => `<img alt="${esc(B[u].n)}" title="${esc(B[u].n)}" src="${THUMB[u]}">`).join('')}</span>${why ? `<span class="hint" style="margin:0">${esc(why)}</span>` : mine === o.id ? '<span class="ok">Your vote</span>' : `<button class="btn${mine ? ' alt' : ''}" data-vote="${m.id}:${o.id}" style="padding:8px 14px;min-height:40px">${mine ? 'Change vote' : 'Vote'}</button>`}</div></div>`; }).join('')}</div></div>`; }).join('')}
@@ -2695,7 +2727,7 @@ function renderAll() {
     $('#myGifts').innerHTML = my.length ? `<div class="list">${my.map(g => `<div class="item"><img alt="" src="${THUMB[g.k]}"><div><b>${esc(B[g.k].n)}</b><q>${g.foundBy ? `Found by ${esc(nm(g.foundBy))} ${ago(g.foundAt)}${g.love ? ' · sent you a heart' : ''}` : 'Still hidden' + (g.hint ? ' · hint: ' + esc(g.hint) : '')}</q></div><span class="when">${ago(g.at)}</span></div>`).join('')}</div>` : '<div class="empty">Nothing hidden yet. Your partner will see a badge on Find when you do.</div>';
   }
   if (S.tab === 'town') renderTown();
-  const gi = goalsInfo(), waiting = openMotions().filter(m => !myVote(m.id)).length + (duetState().ready ? 1 : 0) + (festNow().ready ? 1 : 0); S.npcReady = new Set(gi.npcs.filter(x => x.ready).map(x => x.n.id)); if (waiting) S.npcReady.add('maple');
+  const gi = goalsInfo(), waiting = openMotions().filter(m => !myVote(m.id)).length + (duetState().ready ? 1 : 0) + (festNow().ready ? 1 : 0) + (cupState().ready ? 1 : 0); S.npcReady = new Set(gi.npcs.filter(x => x.ready).map(x => x.n.id)); if (waiting) S.npcReady.add('maple');
   const gd = $('#goalDot'); gd.hidden = !(gi.ready + waiting); gd.textContent = gi.ready + waiting;
   if (S.tab === 'goals') renderGoals(gi);
   if (S.tab === 'puzzle') renderPuzzlePane();
@@ -2751,7 +2783,7 @@ function renderTown() {
   for (const [id, u] of S.unlocks) ev.push([u.at, u.by, `unlocked the ${B[id].n.toLowerCase()} blueprint`]);
   for (const v of S.votes.values()) { const m = MOTIONS.find(x => x.id === v.m), o = m && m.opts.find(x => x.id === v.c); if (o) ev.push([v.at, v.by, `voted for ${o.n.toLowerCase()}`]); }
   for (const [k, e] of S.exps) { ev.push([e.at, e.by, `sent a scout ${compass(...k.split('_').map(Number))}`]); }
-  for (const f of S.finds.values()) ev.push([f.at, f.by, f.kind === 'duet' ? 'completed the daily duet' : f.kind === 'wish' ? `released wish lanterns with ${nm(f.with)}` : f.kind === 'fest' ? 'opened a festival' : f.kind === 'trade' ? 'traded with the Thornwick caravan' : f.kind === 'pet' ? `cuddled ${petName()}` : f.kind === 'dig' ? 'dug at the X' : 'opened a message in a bottle']);
+  for (const f of S.finds.values()) ev.push([f.at, f.by, f.kind === 'duet' ? 'completed the daily duet' : f.kind === 'wish' ? `released wish lanterns with ${nm(f.with)}` : f.kind === 'fest' ? 'opened a festival' : f.kind === 'trade' ? 'traded with the Thornwick caravan' : f.kind === 'pet' ? `cuddled ${petName()}` : f.kind === 'dig' ? 'dug at the X' : f.kind === 'cup' ? 'won the Thornwick Cup' : 'opened a message in a bottle']);
   for (const [id, d] of S.discoveries) { const r = RECIPES.find(x => x.id === id); ev.push([d.at, d.by, r ? `discovered the ${r.n}` : 'woke the old stones']); }
   ev.sort((a, b) => b[0] - a[0]);
   $('#feed').innerHTML = ev.length ? `<div class="list">${ev.slice(0, 12).map(([at, by, txt]) => `<div class="item"><i class="pip" style="background:${colOf(by)}"></i><div><span class="who">${esc(nm(by))}</span> ${esc(txt)}</div><span class="when">${ago(at)}</span></div>`).join('')}</div>` : '<div class="empty">Nothing built yet. The first road is the hardest.</div>';
@@ -3167,6 +3199,7 @@ $('#goalsBox').addEventListener('click', e => {
   if (e.target.closest('#duetGo')) return claimDuet();
   if (e.target.closest('#guideX')) { try { localStorage.setItem('ttt-guide-' + S.cid, '1'); } catch (x) {} return refresh(); }
   if (e.target.closest('#festGo')) return openFestival();
+  if (e.target.closest('#cupGo')) return claimCup();
   const v = e.target.closest('[data-vote]'); if (v) { const [m, c] = v.dataset.vote.split(':'); return castVote(m, c); }
   const c = e.target.closest('[data-claim]'); if (c) return claim(c.dataset.claim);
   const o = e.target.closest('[data-open]'); if (o) return openNpc(NPCS.find(n => n.id === o.dataset.open));
