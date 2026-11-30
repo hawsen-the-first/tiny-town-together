@@ -2,6 +2,15 @@
 
 A mobile-first co-op 3D city builder (three.js r128) for two or more people building one town. You build together live, resources keep growing while you're away, you hide surprises for each other, you play a match-3 to earn blueprints for special buildings, and villagers give you shared goals.
 
+## What's new
+- **Mysteries.** The Old Stones (a split riddle, solved at night) and the Sunken Bell (a split riddle, solved at first light) each end in a celebration and a reward. The Old Stones also bring the Wanderer.
+- **The Almanac.** Five secret buildings found by arranging the town just so, with cryptic hints.
+- **Daily reasons to return.** Each day brings a message in a bottle and a daily duet with a streak.
+- **Day and night** follow your own clock, with glowing windows, lanterns, stars and fireflies.
+- **Villager dilemmas** at the council: fishing fleet or nature reserve, bright nights or dark skies.
+- **Economy rebalance.** Income is slower, there's more upkeep, and workplaces, utilities and specials wear out and need repairs, so coins keep mattering.
+- **Sound effects** for the magical moments.
+
 ## Self-hosting (homelab)
 
 One container serves the game and syncs everyone in real time over WebSockets. Towns are stored in SQLite on a Docker volume.
@@ -84,6 +93,9 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
   - Build a lane across the lake near the bell and listen between 5 and 8am on your own clock.
   - Ringing it unlocks the Bell Tower.
 - **Sound effects.** Soft synthesised chimes play for discoveries, bottles, the waking stones and the bell. You can switch them off in the Town tab.
+- **The daily duet.** A small challenge every day that each of you does your own half of: build five things, win a Market Match round, hide or find a surprise, send a scout, or repair something.
+  - When you've both done your part, either of you collects the reward for the town.
+  - Consecutive days build a streak worth more coins, up to a week.
 - **Messages in bottles.** Each day a bottle washes up somewhere along your revealed shores and riverbanks, in the same place for every player. Whoever spots it first opens it.
   - It holds an Almanac hint, treasure, blueprint sparks or a note. Notes are sometimes sweet, sometimes silly, and occasionally a sailor's clue to the Old Stones.
   - Your partner is told when you've got there first.

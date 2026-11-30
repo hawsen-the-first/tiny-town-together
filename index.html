@@ -763,7 +763,7 @@ function totals(t) {
   r.j -= GIFT_COST * S.gifts.size;
   if (S.discoveries.has('stones')) { r.c += 150; r.j += 30; }
   if (S.discoveries.has('bell')) { r.c += 100; r.j += 20; }
-  for (const f of S.finds.values()) { const g = BOTTLE_GIFT[f.kind]; if (g) for (const k in g) r[k] += g[k]; }
+  for (const f of S.finds.values()) { const g = BOTTLE_GIFT[f.kind]; if (g) for (const k in g) r[k] += g[k]; if (f.kind === 'duet') r.c += 50 + 10 * Math.min(7, f.streak || 1); }
   for (const e of S.exps.values()) { r.c -= 20 + (e.rush ? 40 : 0); r.w -= 10; }
   for (const id of S.claims.keys()) { const c = CLAIM[id]; if (c) for (const k of RES) r[k] += (c.r[k] || 0) - ((c.give && c.give[k]) || 0); }
   for (const [id, p] of S.players) if (id !== S.uid) for (const k of RES) r[k] += p.banked[k];
@@ -787,7 +787,7 @@ function mutate(changes, refund) {
   });
 }
 function sparks() {
-  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0) + (S.discoveries.has('bell') ? 6 : 0) + [...S.finds.values()].filter(f => f.kind === 'sparks').length * 3;
+  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0) + (S.discoveries.has('bell') ? 6 : 0) + [...S.finds.values()].filter(f => f.kind === 'sparks').length * 3 + [...S.finds.values()].filter(f => f.kind === 'duet').length * 2;
   for (const [id, p] of S.players) if (id !== S.uid) n += p.sparks;
   for (const id of S.claims.keys()) n += (CLAIM[id] && CLAIM[id].r.sp) || 0;
   for (const id of S.unlocks.keys()) n -= B[id].bp;
@@ -888,7 +888,7 @@ let meT = 0;
 function saveMe() {
   if (!S.meLoaded || !S.canWrite) return;
   clearTimeout(meT);
-  meT = setTimeout(() => write('players', S.uid, {banked:S.me.banked, lastSeen:S.me.lastSeen, joined:S.me.joined, sparks:S.me.sparks, stars:S.me.stars, best:S.me.best, tk:S.me.tk, tkAt:S.me.tkAt, runs:S.me.runs, ...(S.me.merged ? {merged:S.me.merged} : {}), ...(S.mode === 'server' ? {name:S.me.name || ''} : {})}).catch(writeFail), 300);
+  meT = setTimeout(() => write('players', S.uid, {banked:S.me.banked, lastSeen:S.me.lastSeen, joined:S.me.joined, sparks:S.me.sparks, stars:S.me.stars, best:S.me.best, tk:S.me.tk, tkAt:S.me.tkAt, runs:S.me.runs, today:S.me.today || {}, ...(S.me.merged ? {merged:S.me.merged} : {}), ...(S.mode === 'server' ? {name:S.me.name || ''} : {})}).catch(writeFail), 300);
 }
 
 // ---------- three.js scene ----------
@@ -1606,7 +1606,7 @@ function tryBuild(x, y, type) {
   if (why) return toast(why);
   const clr = (cur && cur.clr) || (!cur && terr(x, y) === 'f') ? 1 : 0;
   const doc = {t:type, by:S.uid, at:now()}; if (clr) doc.clr = 1;
-  fresh.add(id); mutate([[id, doc]]);
+  fresh.add(id); mutate([[id, doc]]); bumpToday('built');
   if (clr && !cur) float(x, y, '+3 ' + ICON.w + ' from clearing', 1800);
   toast(`Built ${B[type].n.toLowerCase()}`, 'Undo', () => { const t = S.tiles.get(id); if (t && t.at === doc.at && t.t === type) { if (cur) mutate([[id, docOf(cur)]]); else demolish(id, true); } });
 }
@@ -1625,7 +1625,7 @@ function serviceTiles(ids, label) {
   if (!changes.length) return;
   const {r} = totals(now()); if (!canAfford(cost, r)) return toast('Not enough ' + missing(cost, r) + ' for that');
   for (const k of RES) S.me.banked[k] -= cost[k];
-  mutate(changes); toast(label);
+  mutate(changes); bumpToday('fixes'); toast(label);
 }
 function togglePause(id) {
   const t = S.tiles.get(id); if (!t || !S.canWrite) return;
@@ -1704,7 +1704,7 @@ function sendScout(cx, cy) {
   if (!lookouts() || activeScouts() >= lookouts()) return toast('Every lookout already has a scout out');
   if (!canAfford({c:20, w:10}, totals(now()).r)) return toast('A scout needs 20 coins and 10 wood');
   const doc = {by:S.uid, at:now(), eta:now() + scoutMins(cx, cy) * 60000, rush:0};
-  S.exps.set(k, {...doc, k}); write('expeditions', k, doc).catch(e => { S.exps.delete(k); refresh(); writeFail(e); });
+  bumpToday('scouts'); S.exps.set(k, {...doc, k}); write('expeditions', k, doc).catch(e => { S.exps.delete(k); refresh(); writeFail(e); });
   closeSheet(); toast(`Scout sent ${compass(cx, cy)}. Back in ${scoutMins(cx, cy)} minutes.`); refresh();
 }
 function rushScout(k) {
@@ -1768,7 +1768,7 @@ function renderAlmanac() {
 }
 
 // ---------- messages in bottles: one washes up somewhere along the water each day ----------
-const BOTTLE_GIFT = {treasure:{c:60, w:30, s:20}, note:{j:15}, hint:{j:5}};
+const BOTTLE_GIFT = {treasure:{c:60, w:30, s:20}, note:{j:15}, hint:{j:5}, duet:{j:20}};
 const NOTES = ['Whoever finds this: you are doing brilliantly. The other one owes you a cup of tea.', 'If you are reading this, look up and smile at whoever you are building this town with.',
   'I buried nothing here. But you did look, and that is half the fun.', 'Roses are red, lanes are cobbled, this town looks lovely, even if it wobbled.',
   'Note to self: one more house. Just one. Okay, two.', 'The best thing about this town is who you are building it with.',
@@ -1817,10 +1817,43 @@ function showBottle(f, mine) {
 }
 function ingestFinds(list) {
   const before = S.finds, m = new Map();
-  for (const [id, d] of list) if (/^b\d+$/.test(id) && d && ['hint', 'treasure', 'note', 'sparks'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind});
+  for (const [id, d] of list) if (/^(b|duet)\d+$/.test(id) && d && ['hint', 'treasure', 'note', 'sparks', 'duet'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, streak:clamp(Math.floor(num(d.streak)), 1, 99)});
   S.finds = m;
-  if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) toast(`${nm(f.by)} found today's message in a bottle!`);
+  if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) toast(f.kind === 'duet' ? `${nm(f.by)} collected today's duet reward for you both!` : `${nm(f.by)} found today's message in a bottle!`);
   syncBottle(); refresh();
+}
+
+// ---------- the daily duet: a small challenge each of you does your half of ----------
+const DUETS = [
+  {k:'built', need:5, t:'Each of you builds five things today.'},
+  {k:'wins', need:1, t:'Each of you wins a round of Market Match today.'},
+  {k:'gifts', need:1, t:'Each of you hides or finds a surprise today.'},
+  {k:'scouts', need:1, t:'Each of you sends a scout into the mist today.'},
+  {k:'fixes', need:1, t:'Each of you repairs or services a building today.'},
+];
+function todayOf(p) { const d = (p && p.today) || {}; return d.d === dayNo() ? d : {d:dayNo()}; }
+function bumpToday(k, save) { const t = todayOf(S.me); t[k] = (t[k] || 0) + 1; S.me.today = t; saveMe(); refresh(); }
+function duetToday() {
+  const d = dayNo(); let pool = DUETS.filter(x => x.k !== 'scouts' || lookouts()); pool = pool.filter(x => x.k !== 'fixes' || [...S.tiles.values()].some(t => B[t.t].wear));
+  return pool[hashStr(S.cid + ':duet:' + d) % pool.length];
+}
+function duetState() {
+  const du = duetToday(), cs = councillors(), id = 'duet' + dayNo();
+  const prog = cs.map(u => ({u, n:Math.min(du.need, (todayOf(u === S.uid ? S.me : S.players.get(u))[du.k]) || 0)}));
+  let streak = 1; for (let d = dayNo() - 1; S.finds.has('duet' + d); d--) streak++;
+  return {du, id, prog, done:S.finds.has(id), ready:!S.finds.has(id) && prog.every(p => p.n >= du.need), streak};
+}
+function claimDuet() {
+  const s = duetState(); if (!s.ready || !S.canWrite) return;
+  const doc = {by:S.uid, at:now(), kind:'duet', streak:s.streak}; S.finds.set(s.id, doc); write('finds', s.id, doc).catch(writeFail);
+  confetti(); sound('discover'); toast(`Duet complete! +${50 + 10 * Math.min(7, s.streak)} coins, +20 joy, +2 sparks${s.streak > 1 ? ` · ${s.streak}-day streak` : ''}`); refresh();
+}
+function renderDuet() {
+  const s = duetState(), av = u => `<i style="background:${colOf(u)}" title="${esc(nm(u))}">${esc((u === S.uid ? 'Y' : nm(u)).slice(0, 1).toUpperCase())}</i>`;
+  return `<div class="motion" style="border-color:#bfe3cf;background:#f4fbf6"><div class="row" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b class="d" style="font-size:17px">Today's duet</b>${s.streak > 1 || s.done ? `<span class="hint" style="margin:0">${s.done ? s.streak : s.streak - 1}-day streak</span>` : ''}</div>
+    <p class="hint" style="margin:4px 0 8px">${esc(s.du.t)}${councillors().length < 2 ? ' (Just you for now: invite your partner to make it a duet.)' : ''}</p>
+    <div class="row" style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span class="votes">${s.prog.map(p => `${av(p.u)} ${p.n}/${s.du.need}${p.n >= s.du.need ? ' ✓' : ''}`).join(' &nbsp; ')}</span>
+    ${s.done ? `<span class="ok">Done for today</span>` : s.ready ? `<button class="btn" id="duetGo" style="padding:8px 14px;min-height:40px">Collect · <span class="rw">${ICON.c}${50 + 10 * Math.min(7, s.streak)} ${ICON.sp}2</span></button>` : `<span class="rw">${ICON.c}${50 + 10 * Math.min(7, s.streak)} ${ICON.j}20 ${ICON.sp}2</span>`}</div></div>`;
 }
 
 // ---------- mystery: the Old Stones ----------
@@ -1952,7 +1985,7 @@ function renderCouncil(pop) {
   const desk = MOTIONS.filter(m => !S.decisions.has(m.id) && !motionReady(m, pop)).slice(0, 2);
   const done = MOTIONS.filter(m => S.decisions.has(m.id));
   const av = id => `<i style="background:${colOf(id)}" title="${esc(nm(id))}">${esc((id === S.uid ? 'Y' : nm(id)).slice(0, 1).toUpperCase())}</i>`;
-  return `<p class="hint">You ${cs.length > 1 ? `and ${cs.length - 1} other councillor${cs.length > 2 ? 's' : ''} ` : ''}sit on the town council. Mayor Maple and the villagers table the big questions; <b>${need} of ${cs.length}</b> votes carry a motion, and <b>every decision is permanent</b>.</p>
+  return renderDuet() + `<p class="hint">You ${cs.length > 1 ? `and ${cs.length - 1} other councillor${cs.length > 2 ? 's' : ''} ` : ''}sit on the town council. Mayor Maple and the villagers table the big questions; <b>${need} of ${cs.length}</b> votes carry a motion, and <b>every decision is permanent</b>.</p>
     ${open.map(m => { const t = tally(m.id), mine = myVote(m.id); return `<div class="motion"><div class="who"><img alt="" src="${THUMB['npc_' + (m.from || 'maple')]}"><div><b class="d" style="font-size:17px">${esc(m.t)}</b><div class="hint" style="margin:0">${esc(NPCS.find(n => n.id === (m.from || 'maple')).n)}: “${esc(m.say)}”</div></div></div>
       <div class="opts">${m.opts.map(o => { const why = optBlock(o), vs = t[o.id] || []; return `<div class="opt${mine === o.id ? ' mine' : ''}${why ? ' no' : ''}"><div class="row"><b>${esc(o.n)}</b><span class="votes">${vs.map(av).join('')}${vs.length ? ` ${vs.length}/${need}` : ''}</span></div><div class="hint" style="margin:0">${esc(o.d)}</div>
         <div class="row"><span class="unl">${o.unl.map(u => `<img alt="${esc(B[u].n)}" title="${esc(B[u].n)}" src="${THUMB[u]}">`).join('')}</span>${why ? `<span class="hint" style="margin:0">${esc(why)}</span>` : mine === o.id ? '<span class="ok">Your vote</span>' : `<button class="btn${mine ? ' alt' : ''}" data-vote="${m.id}:${o.id}" style="padding:8px 14px;min-height:40px">${mine ? 'Change vote' : 'Vote'}</button>`}</div></div>`; }).join('')}</div></div>`; }).join('')}
@@ -1979,7 +2012,7 @@ function hideGift() {
   const {r} = totals(now());
   if (r.j < GIFT_COST) return toast('You need 10 joy. Parks and fountains make it.');
   const id = rid(), doc = {by:S.uid, at:now(), x:S.hide.x, y:S.hide.y, k:S.hideKeep, msg:$('#hmsg').value.trim().slice(0, 140), hint:$('#hhint').value.trim().slice(0, 60), foundBy:'', foundAt:0, love:0};
-  S.gifts.set(id, doc); S.seenGift.set(id, '');
+  bumpToday('gifts'); S.gifts.set(id, doc); S.seenGift.set(id, '');
   write('gifts', id, doc).catch(e => { S.gifts.delete(id); refresh(); syncGiftMarks(); writeFail(e); });
   S.hide = null; hideMark.visible = false; sel.visible = false; $('#hmsg').value = ''; $('#hhint').value = '';
   $('#hideSpot').textContent = '1. Tap a spot on the map to hide it there.';
@@ -1998,7 +2031,7 @@ function search(x, y) {
 }
 function reveal(g, id) {
   if (S.canWrite) write('gifts', id, {foundBy:S.uid, foundAt:now()}, 'upd').catch(writeFail);
-  g.foundBy = S.uid; g.foundAt = now(); S.seenGift.set(id, 'found');
+  bumpToday('gifts'); g.foundBy = S.uid; g.foundAt = now(); S.seenGift.set(id, 'found');
   const tid = g.x + '_' + g.y, cur = S.tiles.get(tid);
   if (S.canWrite && (!cur || cur.t === 'lot') && terr(g.x, g.y) !== 'w') {
     const doc = {t:g.k, by:g.by, at:now(), gift:id}; if ((cur && cur.clr) || (!cur && terr(g.x, g.y) === 'f')) doc.clr = 1;
@@ -2220,7 +2253,7 @@ function renderAll() {
     $('#myGifts').innerHTML = my.length ? `<div class="list">${my.map(g => `<div class="item"><img alt="" src="${THUMB[g.k]}"><div><b>${esc(B[g.k].n)}</b><q>${g.foundBy ? `Found by ${esc(nm(g.foundBy))} ${ago(g.foundAt)}${g.love ? ' · sent you a heart' : ''}` : 'Still hidden' + (g.hint ? ' · hint: ' + esc(g.hint) : '')}</q></div><span class="when">${ago(g.at)}</span></div>`).join('')}</div>` : '<div class="empty">Nothing hidden yet. Your partner will see a badge on Find when you do.</div>';
   }
   if (S.tab === 'town') renderTown();
-  const gi = goalsInfo(), waiting = openMotions().filter(m => !myVote(m.id)).length; S.npcReady = new Set(gi.npcs.filter(x => x.ready).map(x => x.n.id)); if (waiting) S.npcReady.add('maple');
+  const gi = goalsInfo(), waiting = openMotions().filter(m => !myVote(m.id)).length + (duetState().ready ? 1 : 0); S.npcReady = new Set(gi.npcs.filter(x => x.ready).map(x => x.n.id)); if (waiting) S.npcReady.add('maple');
   const gd = $('#goalDot'); gd.hidden = !(gi.ready + waiting); gd.textContent = gi.ready + waiting;
   if (S.tab === 'goals') renderGoals(gi);
   if (S.tab === 'puzzle') renderPuzzlePane();
@@ -2276,7 +2309,7 @@ function renderTown() {
   for (const [id, u] of S.unlocks) ev.push([u.at, u.by, `unlocked the ${B[id].n.toLowerCase()} blueprint`]);
   for (const v of S.votes.values()) { const m = MOTIONS.find(x => x.id === v.m), o = m && m.opts.find(x => x.id === v.c); if (o) ev.push([v.at, v.by, `voted for ${o.n.toLowerCase()}`]); }
   for (const [k, e] of S.exps) { ev.push([e.at, e.by, `sent a scout ${compass(...k.split('_').map(Number))}`]); }
-  for (const f of S.finds.values()) ev.push([f.at, f.by, 'opened a message in a bottle']);
+  for (const f of S.finds.values()) ev.push([f.at, f.by, f.kind === 'duet' ? 'completed the daily duet' : 'opened a message in a bottle']);
   for (const [id, d] of S.discoveries) { const r = RECIPES.find(x => x.id === id); ev.push([d.at, d.by, r ? `discovered the ${r.n}` : 'woke the old stones']); }
   ev.sort((a, b) => b[0] - a[0]);
   $('#feed').innerHTML = ev.length ? `<div class="list">${ev.slice(0, 12).map(([at, by, txt]) => `<div class="item"><i class="pip" style="background:${colOf(by)}"></i><div><span class="who">${esc(nm(by))}</span> ${esc(txt)}</div><span class="when">${ago(at)}</span></div>`).join('')}</div>` : '<div class="empty">Nothing built yet. The first road is the hardest.</div>';
@@ -2351,7 +2384,7 @@ function ingestTiles(list) {
 const num = v => Number.isFinite(+v) ? +v : 0;
 function ingestPlayers(list) {
   const m = new Map();
-  for (const [id, d] of list) { const b = (d && d.banked) || {}; m.set(id, {banked:{c:num(b.c), w:num(b.w), s:num(b.s), j:num(b.j)}, lastSeen:num(d && d.lastSeen), joined:num(d && d.joined), sparks:Math.max(0, num(d && d.sparks)), stars:Math.max(0, num(d && d.stars)), best:num(d && d.best), tk:d && d.tk !== undefined ? clamp(Math.floor(num(d.tk)), 0, TK_MAX) : TK_MAX, tkAt:num(d && d.tkAt), runs:num(d && d.runs), merged:num(d && d.merged), name:String((d && d.name) || '').slice(0, 20)}); }
+  for (const [id, d] of list) { const b = (d && d.banked) || {}; m.set(id, {banked:{c:num(b.c), w:num(b.w), s:num(b.s), j:num(b.j)}, lastSeen:num(d && d.lastSeen), joined:num(d && d.joined), sparks:Math.max(0, num(d && d.sparks)), stars:Math.max(0, num(d && d.stars)), best:num(d && d.best), tk:d && d.tk !== undefined ? clamp(Math.floor(num(d.tk)), 0, TK_MAX) : TK_MAX, tkAt:num(d && d.tkAt), runs:num(d && d.runs), merged:num(d && d.merged), today:(d && d.today && typeof d.today === 'object') ? d.today : {}, name:String((d && d.name) || '').slice(0, 20)}); }
   S.players = m;
   const mine = m.get(S.uid);
   if (S.meLoaded && mine && mine.merged && mine.merged !== S.me.merged) { Object.assign(S.me, {banked:{...mine.banked}, sparks:mine.sparks, stars:mine.stars, best:mine.best, runs:mine.runs, merged:mine.merged}); toast('Progress from your other device has been merged in'); }
@@ -2403,7 +2436,7 @@ function markReady(kind, fromCache) {
 function onReady() {
   clearTimeout(readyT); S.slow = false;
   const mine = S.players.get(S.uid);
-  if (mine) { S.me.banked = {...mine.banked}; S.prevSeen = mine.lastSeen; S.me.joined = mine.joined || now(); Object.assign(S.me, {sparks:mine.sparks, stars:mine.stars, best:mine.best, tk:mine.tk, tkAt:mine.tkAt, runs:mine.runs, merged:mine.merged}); }
+  if (mine) { S.me.banked = {...mine.banked}; S.prevSeen = mine.lastSeen; S.me.joined = mine.joined || now(); Object.assign(S.me, {sparks:mine.sparks, stars:mine.stars, best:mine.best, tk:mine.tk, tkAt:mine.tkAt, runs:mine.runs, merged:mine.merged, today:mine.today}); }
   else S.me.joined = now();
   let metaCh = false;
   if (!S.meta.v2 && S.canWrite) { S.meta.v2 = S.tiles.size ? now() : 1; metaCh = true; }
@@ -2684,6 +2717,7 @@ function renderGoals(gi) {
       ${x.claimed ? '<span class="ok">Done</span>' : x.ready ? `<button class="btn" data-claim="${x.m.id}">Collect</button>` : ''}</div>`).join('')}</div>`;
 }
 $('#goalsBox').addEventListener('click', e => {
+  if (e.target.closest('#duetGo')) return claimDuet();
   const v = e.target.closest('[data-vote]'); if (v) { const [m, c] = v.dataset.vote.split(':'); return castVote(m, c); }
   const c = e.target.closest('[data-claim]'); if (c) return claim(c.dataset.claim);
   const o = e.target.closest('[data-open]'); if (o) return openNpc(NPCS.find(n => n.id === o.dataset.open));
@@ -2902,7 +2936,7 @@ function pzEnd(win) {
   const stars = win ? 1 + (P.moves >= 4) + (P.moves >= 8) : 0, mult = win ? 1.5 : 1;
   const res = {c:Math.round(P.got[0] * mult), w:Math.round(P.got[1] * mult), s:Math.round(P.got[2] * mult), j:Math.round(P.got[3] * mult / 2)};
   for (const k of RES) S.me.banked[k] += res[k];
-  S.me.sparks += stars; S.me.stars += stars; S.me.best = Math.max(S.me.best, P.score); S.me.runs++;
+  if (win) bumpToday('wins', true); S.me.sparks += stars; S.me.stars += stars; S.me.best = Math.max(S.me.best, P.score); S.me.runs++;
   saveMe(); refresh();
   const e = $('#pzEnd');
   e.innerHTML = `<div class="card"><h2>${win ? 'Order filled!' : 'Out of moves'}</h2>
