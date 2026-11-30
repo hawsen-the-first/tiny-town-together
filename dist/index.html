@@ -406,6 +406,7 @@ const B = {
   circle:   {n:'Stone Circle', cost:{}, rate:{j:10,c:4}, cat:'special', secret:'stones'},
   belltower:{n:'Bell Tower', cost:{c:120,s:90}, rate:{j:8,c:4}, road:1, cat:'special', secret:'bell'},
   boathouse:{n:'Boathouse', cost:{c:40,w:40}, rate:{}, near:'sea', cat:'move', secret:'pages'},
+  arch:     {n:'Moonlit Arch', cost:{c:150,s:120}, rate:{j:14,c:6}, cat:'special', secret:'chest'},
   figurehead:{n:"Ship's Figurehead", cost:{c:60,w:40}, rate:{j:7,c:3}, cat:'special', secret:'wreck'},
   museum:   {n:'Curio Museum', cost:{c:150,w:60,s:100}, rate:{j:10,c:6}, road:1, cat:'special', secret:'museum'},
   lot:      {n:'Cleared lot', cost:{}, rate:{}, lv:0},
@@ -417,7 +418,7 @@ const B = {
   k_snowman:{n:'Snowman', cost:{}, rate:{j:1}, keep:1},
 };
 const SPECIALS = ['windmill','bakery','lighthouse','ferris','castle'];
-const ORDER = ['road','street','lookout','busstop','tramstop','rail','station','house','apartment','lumber','quarry','shop','workshop','docks','mine','orchard','well','pump','watertower','turbine','watermill','coalplant','park','tree','lantern','fountain','tower', 'bench2', ...SPECIALS, 'shrine', 'observatory', 'apiary', 'nightmarket', 'belltower', 'museum', 'boathouse', 'figurehead'];
+const ORDER = ['road','street','lookout','busstop','tramstop','rail','station','house','apartment','lumber','quarry','shop','workshop','docks','mine','orchard','well','pump','watertower','turbine','watermill','coalplant','park','tree','lantern','fountain','tower', 'bench2', ...SPECIALS, 'shrine', 'observatory', 'apiary', 'nightmarket', 'belltower', 'museum', 'boathouse', 'figurehead', 'arch'];
 // Secret recipes: found by arranging the town just so. Hints come from exploring, puzzle stars and messages in bottles.
 const RECIPES = [
   {id:'shrine', n:'Grove Shrine', hint:'Where water is ringed by green on every side, something sacred stirs.', how:'a fountain with a park on all four sides'},
@@ -557,7 +558,7 @@ const S = {
   tab: 'build', tool: null, hide: null, hideKeep: 'k_flowers', peers: [], lvl: -1,
   unsubs: [], pendingDemo: null, seenGift: new Map(),
 };
-let TER = [], WT = new Map(), BELL = null, WRECK = null;
+let TER = [], WT = new Map(), BELL = null, WRECK = null, DIG = null;
 const terr = (x, y) => (x >= 0 && y >= 0 && x < N && y < N) ? ((TER[y] && TER[y][x]) || 'g') : (x < WMIN || y < WMIN || x > WMAX || y > WMAX) ? 'o' : (WT.get(x + '_' + y) || 'g');
 const inGrid = (x, y) => x >= WMIN && y >= WMIN && x <= WMAX && y <= WMAX;
 const vOf = (x, y) => hashStr(S.cid + ':' + x + ',' + y) % 4;
@@ -615,6 +616,8 @@ function genWorld(cid) {
     WT.set(x + '_' + y, t);
     if (biome === 'marsh' && t === 'w') marshW.push([x, y]);
   }
+  // where the lost map's X lies: open land far from the old clearing
+  DIG = null; { const c = []; for (const [k, t] of WT) if ('gfh'.includes(t)) { const [x, y] = k.split('_').map(Number); if (Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)) >= 14) c.push([x, y]); } if (c.length) DIG = c.sort((p, q) => hashStr(cid + 'dig' + p) - hashStr(cid + 'dig' + q))[0]; }
   // the wreck of the Merry Wren: in the shallows just off a beach
   WRECK = null; { const cands = []; for (const [k, t] of WT) if (t === 'o') { const [x, y] = k.split('_').map(Number); if (x > WMIN + 1 && y > WMIN + 1 && x < WMAX - 1 && y < WMAX - 1 && D4.some(([a, b]) => WT.get((x + a) + '_' + (y + b)) === 'b')) cands.push([x, y]); }
     if (cands.length) WRECK = cands.sort((p, q) => hashStr(cid + 'w' + p) - hashStr(cid + 'w' + q))[0]; }
@@ -790,6 +793,7 @@ function totals(t) {
   if (S.discoveries.has('stones')) { r.c += 150; r.j += 30; }
   if (S.discoveries.has('bell')) { r.c += 100; r.j += 20; }
   if (S.discoveries.has('wreck')) { r.c += 300; r.w += 100; r.s += 100; }
+  if (S.discoveries.has('chest')) { r.c += 500; r.j += 100; }
   for (const [fid, f] of S.finds) { const g = BOTTLE_GIFT[f.kind]; if (g) for (const k in g) r[k] += g[k]; if (f.kind === 'fest') { const fe = FESTS[fid.split('-')[1]]; if (fe && fe.give) for (const k in fe.give) r[k] -= fe.give[k]; } if (f.kind === 'duet') r.c += 50 + 10 * Math.min(7, f.streak || 1); if (f.kind === 'trade') { const o = caravanOffers(+fid.slice(5).split('-')[0])[f.i]; if (o) { for (const k in o.give) r[k] -= o.give[k]; for (const k in o.get) if (RES.includes(k)) r[k] += Math.round(o.get[k] * f.mult); } } }
   for (const e of S.exps.values()) { r.c -= 20 + (e.rush ? 40 : 0); r.w -= 10; }
   for (const id of S.claims.keys()) { const c = CLAIM[id]; if (c) for (const k of RES) r[k] += (c.r[k] || 0) - ((c.give && c.give[k]) || 0); }
@@ -814,7 +818,7 @@ function mutate(changes, refund) {
   });
 }
 function sparks() {
-  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0) + (S.discoveries.has('bell') ? 6 : 0) + (S.discoveries.has('wreck') ? 8 : 0) + [...S.finds.values()].filter(f => f.kind === 'sparks').length * 3 + [...S.finds.values()].filter(f => f.kind === 'duet').length * 2 + [...S.finds.values()].filter(f => f.kind === 'fest').length * 4 + [...S.finds].filter(([, f]) => f.kind === 'trade').reduce((a, [id, f]) => { const o = caravanOffers(+id.slice(5).split('-')[0])[f.i]; return a + ((o && o.get.sp) || 0); }, 0);
+  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0) + (S.discoveries.has('bell') ? 6 : 0) + (S.discoveries.has('wreck') ? 8 : 0) + (S.discoveries.has('chest') ? 12 : 0) + [...S.finds.values()].filter(f => f.kind === 'sparks').length * 3 + [...S.finds.values()].filter(f => f.kind === 'duet').length * 2 + [...S.finds.values()].filter(f => f.kind === 'fest').length * 4 + [...S.finds].filter(([, f]) => f.kind === 'trade').reduce((a, [id, f]) => { const o = caravanOffers(+id.slice(5).split('-')[0])[f.i]; return a + ((o && o.get.sp) || 0); }, 0);
   for (const [id, p] of S.players) if (id !== S.uid) n += p.sparks;
   for (const id of S.claims.keys()) n += (CLAIM[id] && CLAIM[id].r.sp) || 0;
   for (const id of S.unlocks.keys()) n -= B[id].bp;
@@ -1156,6 +1160,12 @@ Object.assign(BUILD, {
     return M().box(.6, .3, .5, '#b98a5a', 0, 0, -.12).prism(.66, .2, .56, '#3f7fd6', 0, .3, -.12).box(.3, .2, .02, '#3a4250', 0, 0, .135).box(.5, .025, .4, '#a8693a', 0, -.02, .28)
       .box(.32, .06, .12, '#e8574a', .02, 0, .3).box(.02, .04, .14, '#fffaf0', .02, .06, .3).geo();
   },
+  arch() {
+    const m = M().box(.9, .03, .5, '#e6dccb', 0, 0, 0).box(.12, .62, .14, '#d8d2c4', -.32, 0, 0).box(.12, .62, .14, '#d8d2c4', .32, 0, 0);
+    for (let i = 0; i <= 8; i++) { const a = Math.PI * i / 8; m.box(.1, .1, .14, '#e8e1d3', -Math.cos(a) * .32, .62 + Math.sin(a) * .26, 0, {rz:a - Math.PI / 2}); }
+    for (let i = 0; i < 9; i++) m.ball(.03, i % 2 ? '#ff9ab8' : '#fffaf0', -.36 + i * .09, .05, .2);
+    return m.ball(.06, '#7fe9ff', 0, .9, 0, {d:1}).cone(.05, .1, '#ffe48a', -.32, .62, 0, {seg:6}).cone(.05, .1, '#ffe48a', .32, .62, 0, {seg:6}).geo();
+  },
   figurehead() {
     const m = M().box(.4, .14, .4, '#7a5236', 0, 0, 0).box(.3, .06, .3, '#5a3520', 0, .14, 0);
     return m.cyl(.07, .1, .32, '#e3b23c', 0, .2, 0, {seg:10}).ball(.08, '#f1c7a1', 0, .58, .02, {d:1}).cone(.09, .16, '#c0563f', 0, .62, -.02, {seg:8, rx:-.4}).box(.24, .04, .06, '#e3b23c', 0, .42, 0).geo();
@@ -1387,7 +1397,7 @@ function syncTiles() {
     fresh.delete(id); objs.set(id, rec);
   }
   for (const k of dirty) buildDecor(...k.split('_').map(Number));
-  syncGiftMarks(); syncVehicles(); syncGlows(); syncBottle(); syncWreck(); syncNoteMarks(); if (OV.mode) buildOverlay();
+  syncGiftMarks(); syncVehicles(); syncGlows(); syncBottle(); syncWreck(); syncNoteMarks(); syncDig(); if (OV.mode) buildOverlay();
 }
 function syncGiftMarks() {
   const want = new Set();
@@ -1727,6 +1737,7 @@ function inspect(x, y, skipNote) {
   if (!skipNote) { const n = notesAt(x, y).find(n => n.by !== S.uid && !n.read); if (n) return readNote(n, x, y); }
   if (!t && terr(x, y) === 'x') return stonesSheet();
   if (WRECK && x === WRECK[0] && y === WRECK[1]) return wreckSheet();
+  if (DIG && x === DIG[0] && y === DIG[1] && mapReady() && !S.discoveries.has('chest')) return digSheet();
   if (nearBell(x, y) && !S.discoveries.has('bell') && (!t || (B[t.t].roadlike && terr(x, y) === 'w'))) return bellSheet(x, y, t);
   if (!t) { const tr = terr(x, y); return toast({w:'Water. Lanes, streets and railways can bridge it.', f:'Wild trees. Build here to clear them for +3 wood.', h:'A windy hilltop. Turbines run twice as strong up here.', r:'Bare rock. Only a mine can work it.', m:'Marsh. Only lanes, parks and trees will hold.', b:'Sandy beach.', x:'Mossy carved stones. Who put them here, and why?'}[tr] || 'Open grass, ready to build on.'); }
   const d = B[t.t], st = (ENG.cur && ENG.cur.info.get(id)) || {}, pct = v => Math.round(v * 100) + '%';
@@ -1833,9 +1844,10 @@ function celebrateDiscovery(r, by) {
 }
 function ingestDiscoveries(list) {
   const before = S.discoveries, m = new Map();
-  for (const [id, d] of list) if (RECIPES.some(r => r.id === id) || id === 'stones' || id === 'bell' || id === 'wreck') m.set(id, {by:String((d && d.by) || ''), at:num(d && d.at)});
+  for (const [id, d] of list) if (RECIPES.some(r => r.id === id) || id === 'stones' || id === 'bell' || id === 'wreck' || id === 'chest') m.set(id, {by:String((d && d.by) || ''), at:num(d && d.at)});
   S.discoveries = m;
-  if (S.ready) for (const [id, d] of m) if (!before.has(id) && d.by !== S.uid) { const r = RECIPES.find(x => x.id === id); if (r) celebrateDiscovery(r, d.by); else if (id === 'stones') celebrateStones(d.by); else if (id === 'bell') celebrateBell(d.by); else if (id === 'wreck') celebrateWreck(d.by); }
+  if (S.ready) for (const [id, d] of m) if (!before.has(id) && d.by !== S.uid) { const r = RECIPES.find(x => x.id === id); if (r) celebrateDiscovery(r, d.by); else if (id === 'stones') celebrateStones(d.by); else if (id === 'bell') celebrateBell(d.by); else if (id === 'wreck') celebrateWreck(d.by); else if (id === 'chest') celebrateChest(d.by); }
+  syncDig();
   syncWreck();
   syncGlows();
   resolveNames([...m.values()].map(d => d.by)); refresh();
@@ -1904,9 +1916,9 @@ function showBottle(f, mine) {
 }
 function ingestFinds(list) {
   const before = S.finds, m = new Map();
-  for (const [id, d] of list) if ((/^(b|duet|wish|pet)\d+$/.test(id) || /^fest-(winter|spring|summer|autumn)-\d{4}$/.test(id) || /^trade\d+-[0-2]$/.test(id)) && d && ['hint', 'treasure', 'note', 'sparks', 'duet', 'wish', 'fest', 'trade', 'curio', 'page', 'pet'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, p:clamp(Math.floor(num(d.p)), 1, 3), i:clamp(Math.floor(num(d.i)), 0, 2), mult:d.mult === 1.25 ? 1.25 : 1, cur:Number.isInteger(d.cur) && d.cur >= 0 && d.cur < CURIOS.length ? d.cur : -1, streak:clamp(Math.floor(num(d.streak)), 1, 99), with:String(d.with || ''), wishes:d.wishes && typeof d.wishes === 'object' ? Object.fromEntries(Object.entries(d.wishes).slice(0, 4).map(([k, v]) => [String(k), String(v || '').slice(0, 80)])) : {}});
-  S.finds = m; syncWreck();
-  if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) { if (f.kind === 'pet') toast(`${nm(f.by)} gave ${petName()} a cuddle`); else if (f.kind === 'fest') toast(`${nm(f.by)} opened the festival! Everyone celebrates.`); else if (f.kind === 'trade') toast(`${nm(f.by)} traded with the Thornwick caravan${f.cur >= 0 ? ' and brought back a curio' : ''}`); else if (f.kind !== 'wish') toast(f.kind === 'duet' ? `${nm(f.by)} collected today's duet reward for you both!` : `${nm(f.by)} found today's message in a bottle!`); }
+  for (const [id, d] of list) if ((/^(b|duet|wish|pet)\d+$/.test(id) || /^dig\d+-[A-Za-z0-9_.~:@+-]{1,64}$/.test(id) || /^fest-(winter|spring|summer|autumn)-\d{4}$/.test(id) || /^trade\d+-[0-2]$/.test(id)) && d && ['hint', 'treasure', 'note', 'sparks', 'duet', 'wish', 'fest', 'trade', 'curio', 'page', 'pet', 'dig'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, p:clamp(Math.floor(num(d.p)), 1, 3), i:clamp(Math.floor(num(d.i)), 0, 2), mult:d.mult === 1.25 ? 1.25 : 1, cur:Number.isInteger(d.cur) && d.cur >= 0 && d.cur < CURIOS.length ? d.cur : -1, streak:clamp(Math.floor(num(d.streak)), 1, 99), with:String(d.with || ''), wishes:d.wishes && typeof d.wishes === 'object' ? Object.fromEntries(Object.entries(d.wishes).slice(0, 4).map(([k, v]) => [String(k), String(v || '').slice(0, 80)])) : {}});
+  S.finds = m; syncWreck(); syncDig();
+  if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) { if (f.kind === 'dig') toast(`${nm(f.by)} dug at the X today. ${digState().total} of 3 done.`); else if (f.kind === 'pet') toast(`${nm(f.by)} gave ${petName()} a cuddle`); else if (f.kind === 'fest') toast(`${nm(f.by)} opened the festival! Everyone celebrates.`); else if (f.kind === 'trade') toast(`${nm(f.by)} traded with the Thornwick caravan${f.cur >= 0 ? ' and brought back a curio' : ''}`); else if (f.kind !== 'wish') toast(f.kind === 'duet' ? `${nm(f.by)} collected today's duet reward for you both!` : `${nm(f.by)} found today's message in a bottle!`); }
   syncBottle(); refresh();
 }
 
@@ -2236,6 +2248,12 @@ function renderMysteries() {
     else if (!pg) out.push(card('?', '#c9b285', 'A rumour', "Old folk say a ship's log washed overboard long ago, page by page. Keep an eye on the bottles once you've found the coast."));
     else out.push(card('⚓', '#2f6fb5', `The Merry Wren · ${pg} of 3 pages`, [...Array(pg)].map((_, i) => '“' + esc(PAGES[i]()) + '”').join(' ') + (pg >= 3 ? ' You can build a Boathouse now.' : '')));
   }
+  if (S.discoveries.has('wreck')) {
+    const ch = S.discoveries.get('chest'), ds = digState();
+    if (ch) out.push(card('✕', '#c0563f', 'The Lost Map · solved', `${esc(nm(ch.by))} lifted the chest's lid. The Wanderer finally told you who they are.`, ago(ch.at)));
+    else if (!mapReady()) out.push(card('?', '#c9b285', 'A torn map', "The Merry Wren's log mentions a map torn in half. The other half is out there somewhere; Thornwick's traders deal in all sorts of odd things."));
+    else out.push(card('✕', '#c0563f', 'The Lost Map', `With the map fragment beside the log, the dotted line ends at an X ${DIG && revealed(...DIG) ? 'marked on your map' : 'somewhere out in the mist to the ' + compass(...chunkOf(...DIG))}. It will take three digs, and ${councillors().length > 1 ? 'both of you' : 'you'} with a spade. ${ds.total} of 3 dug.`));
+  }
   $('#mysteries').innerHTML = out.join('');
 }
 // ---------- mystery: the Sunken Bell (first light, from a bridge over the marsh lake) ----------
@@ -2292,6 +2310,44 @@ function celebrateWreck(by) {
   confetti(); sound('discover'); syncWreck();
   modal(`<img alt="" src="${THUMB.figurehead}"><h2>The Merry Wren's treasure!</h2><p>${by === S.uid ? 'You row' : esc(nm(by)) + ' rows'} out through the gulls, prise open the hold, and find it dry: coins, timber and good cut stone, and a golden figurehead that has been waiting a long time to see the sun.</p>
     <div class="rw" style="display:flex;justify-content:center;margin:0 0 14px">${ICON.c}+300 ${ICON.w}+100 ${ICON.s}+100 ${ICON.sp}+8 · Figurehead unlocked</div><button class="btn" id="mclose">Ahoy!</button>`);
+  $('#mclose').onclick = closeModal; refresh();
+}
+
+// ---------- the finale: the lost map (needs the map fragment curio and the Merry Wren solved) ----------
+const mapReady = () => !!DIG && curiosOwned().has(5) && S.discoveries.has('wreck');
+function digState() {
+  const ds = [...S.finds].filter(([, f]) => f.kind === 'dig'), diggers = new Set(ds.map(([, f]) => f.by));
+  const two = councillors().length > 1, done = ds.length >= 3 && (!two || diggers.size >= 2);
+  return {total:ds.length, diggers, done, mineToday:S.finds.has(`dig${dayNo()}-${S.uid}`), needOther:two && ds.length >= 2 && diggers.size < 2 && diggers.has(S.uid)};
+}
+let digMesh = null;
+function syncDig() {
+  const show = mapReady() && !S.discoveries.has('chest') && revealed(...DIG);
+  if (!show) { if (digMesh) digMesh.visible = false; return; }
+  if (!digMesh) { digMesh = new THREE.Mesh(M().box(.7, .03, .12, '#c0563f', 0, 0, 0, {ry:Math.PI / 4}).box(.7, .03, .12, '#c0563f', 0, 0, 0, {ry:-Math.PI / 4}).geo(), MAT); scene.add(digMesh); }
+  const n = digState().total; digMesh.visible = true; digMesh.position.set(DIG[0] + .5, baseY(...DIG) + .02 - n * .01, DIG[1] + .5);
+}
+function digSheet() {
+  const s = digState(), sh = $('#sheet');
+  sh.innerHTML = `<div class="top"><img alt="" src="${THUMB.arch}"><div><h3 style="margin:0">X marks the spot</h3><div class="hint" style="margin:0">${s.total} of 3 digs</div></div><button class="x" id="shx" aria-label="Close">×</button></div>
+    <p class="say">${s.total === 0 ? 'The ground here is soft, as if something under it wants to be found.' : s.total === 1 ? 'There is a hollow knock when the spade hits something.' : 'You can see the corner of a wooden lid.'}</p>
+    <p class="hint" style="margin:0 0 8px">${s.mineToday ? "You've dug today. Come back tomorrow" + (councillors().length > 1 ? ', or ask your partner to take a turn.' : '.') : s.needOther ? 'It needs your partner\'s spade too. They can dig here today.' : 'One dig each per day.'}</p>
+    <div class="rowb" style="margin:0"><button class="btn" id="digGo"${s.mineToday || s.needOther ? ' disabled' : ''}>Dig</button></div>`;
+  sh.hidden = false; placeFloating(); $('#shx').onclick = closeSheet;
+  $('#digGo').onclick = () => {
+    if (!S.canWrite) return; const id = `dig${dayNo()}-${S.uid}`; if (S.finds.has(id)) return;
+    const doc = {by:S.uid, at:now(), kind:'dig'}; S.finds.set(id, doc); write('finds', id, doc).catch(writeFail); closeSheet(); syncDig(); sound('bottle');
+    const after = digState();
+    if (after.done && !S.discoveries.has('chest')) { const d2 = {by:S.uid, at:now()}; S.discoveries.set('chest', d2); write('discoveries', 'chest', d2).catch(writeFail); celebrateChest(S.uid); }
+    else toast(after.total >= 3 && !after.done ? 'Nearly there, but it needs your partner\'s spade too.' : `${after.total} of 3 digs. The spade hits something hard…`);
+    refresh();
+  };
+}
+function celebrateChest(by) {
+  confetti(); setTimeout(confetti, 500); setTimeout(confetti, 1000); sound('bell'); syncDig();
+  modal(`<img alt="" src="${THUMB.arch}"><h2>The Wanderer's chest</h2><p>${by === S.uid ? 'You lever' : esc(nm(by)) + ' levers'} the lid up. Inside: gold, a key carved from the same stone as the circle, and a letter in a hand you recognise from the ship's log.</p>
+    <blockquote>“I was the Merry Wren's navigator. The stones lit our way, the bell warned us off the shallows, and this map was meant to bring us home. We never made it. You two did. This town is yours now, and so is the arch I always meant to build.”</blockquote>
+    <div class="rw" style="display:flex;justify-content:center;margin:0 0 14px">${ICON.c}+500 ${ICON.j}+100 ${ICON.sp}+12 · Moonlit Arch unlocked</div><button class="btn" id="mclose">Thank you, Wanderer</button>`);
   $('#mclose').onclick = closeModal; refresh();
 }
 
@@ -2682,7 +2738,7 @@ function renderTown() {
   for (const [id, u] of S.unlocks) ev.push([u.at, u.by, `unlocked the ${B[id].n.toLowerCase()} blueprint`]);
   for (const v of S.votes.values()) { const m = MOTIONS.find(x => x.id === v.m), o = m && m.opts.find(x => x.id === v.c); if (o) ev.push([v.at, v.by, `voted for ${o.n.toLowerCase()}`]); }
   for (const [k, e] of S.exps) { ev.push([e.at, e.by, `sent a scout ${compass(...k.split('_').map(Number))}`]); }
-  for (const f of S.finds.values()) ev.push([f.at, f.by, f.kind === 'duet' ? 'completed the daily duet' : f.kind === 'wish' ? `released wish lanterns with ${nm(f.with)}` : f.kind === 'fest' ? 'opened a festival' : f.kind === 'trade' ? 'traded with the Thornwick caravan' : f.kind === 'pet' ? `cuddled ${petName()}` : 'opened a message in a bottle']);
+  for (const f of S.finds.values()) ev.push([f.at, f.by, f.kind === 'duet' ? 'completed the daily duet' : f.kind === 'wish' ? `released wish lanterns with ${nm(f.with)}` : f.kind === 'fest' ? 'opened a festival' : f.kind === 'trade' ? 'traded with the Thornwick caravan' : f.kind === 'pet' ? `cuddled ${petName()}` : f.kind === 'dig' ? 'dug at the X' : 'opened a message in a bottle']);
   for (const [id, d] of S.discoveries) { const r = RECIPES.find(x => x.id === id); ev.push([d.at, d.by, r ? `discovered the ${r.n}` : 'woke the old stones']); }
   ev.sort((a, b) => b[0] - a[0]);
   $('#feed').innerHTML = ev.length ? `<div class="list">${ev.slice(0, 12).map(([at, by, txt]) => `<div class="item"><i class="pip" style="background:${colOf(by)}"></i><div><span class="who">${esc(nm(by))}</span> ${esc(txt)}</div><span class="when">${ago(at)}</span></div>`).join('')}</div>` : '<div class="empty">Nothing built yet. The first road is the hardest.</div>';

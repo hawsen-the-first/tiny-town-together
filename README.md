@@ -3,7 +3,7 @@
 A mobile-first co-op 3D city builder (three.js r128) for two or more people building one town. You build together live, resources keep growing while you're away, you hide surprises for each other, you play a match-3 to earn blueprints for special buildings, and villagers give you shared goals.
 
 ## What's new
-- **Mysteries.** The Old Stones (a split riddle, solved at night), the Sunken Bell (a split riddle, solved at first light) and the Merry Wren (logbook pages from bottles, then a boathouse) each end in a celebration and a reward. The Old Stones also bring the Wanderer.
+- **Mysteries.** The Old Stones (a split riddle, solved at night), the Sunken Bell (a split riddle, solved at first light) the Merry Wren (logbook pages from bottles, then a boathouse), and the Lost Map finale, which needs both your spades each end in a celebration and a reward. The Old Stones also bring the Wanderer.
 - **The Almanac.** Five secret buildings found by arranging the town just so, with cryptic hints.
 - **Seasonal festivals** and **postcards**: a shared goal every season, and framed snapshots of your town to keep.
 - **The Thornwick caravan:** daily trades with a neighbouring village, plus eight curios to collect for a museum.
@@ -116,6 +116,9 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **The Merry Wren.** Once you've found the coast, some bottles carry torn pages from a lost ship's log, three in all, each saying where she lies.
   - With all three, a broken mast shows above the waves and you learn to build a Boathouse.
   - Build one on the beach right beside the wreck and row out for her treasure and a Ship's Figurehead.
+- **The Lost Map (finale).** Owning the map fragment curio and having solved the Merry Wren puts an X on the map, far from home.
+  - Digging there takes three digs, one per person per day, and both of you have to take part.
+  - The chest holds the Wanderer's story, which ties the stones, the bell and the ship together, plus a big reward and the Moonlit Arch.
 - **Sound effects.** Soft synthesised chimes play for discoveries, bottles, the waking stones and the bell. You can switch them off in the Town tab.
 - **The daily duet.** A small challenge every day that each of you does your own half of: build five things, win a Market Match round, hide or find a surprise, send a scout, or repair something.
   - When you've both done your part, either of you collects the reward for the town.
