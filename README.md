@@ -3,7 +3,7 @@
 A mobile-first co-op 3D city builder (three.js r128) for two or more people building one town. You build together live, resources keep growing while you're away, you hide surprises for each other, you play a match-3 to earn blueprints for special buildings, and villagers give you shared goals.
 
 ## What's new
-- **Mysteries.** The Old Stones (a split riddle, solved at night) and the Sunken Bell (a split riddle, solved at first light) each end in a celebration and a reward. The Old Stones also bring the Wanderer.
+- **Mysteries.** The Old Stones (a split riddle, solved at night), the Sunken Bell (a split riddle, solved at first light) and the Merry Wren (logbook pages from bottles, then a boathouse) each end in a celebration and a reward. The Old Stones also bring the Wanderer.
 - **The Almanac.** Five secret buildings found by arranging the town just so, with cryptic hints.
 - **Seasonal festivals** and **postcards**: a shared goal every season, and framed snapshots of your town to keep.
 - **The Thornwick caravan:** daily trades with a neighbouring village, plus eight curios to collect for a museum.
@@ -105,6 +105,9 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
   - Some days the caravan carries a curio, and bottles sometimes do too: eight odd little objects with stories.
   - Collect all eight and you can build a Curio Museum.
 - **Postcards.** The camera button under the layers button takes a framed snapshot of your town, captioned "Greetings from…" with the date, season and both your names. Save it, or long-press it on a phone.
+- **The Merry Wren.** Once you've found the coast, some bottles carry torn pages from a lost ship's log, three in all, each saying where she lies.
+  - With all three, a broken mast shows above the waves and you learn to build a Boathouse.
+  - Build one on the beach right beside the wreck and row out for her treasure and a Ship's Figurehead.
 - **Sound effects.** Soft synthesised chimes play for discoveries, bottles, the waking stones and the bell. You can switch them off in the Town tab.
 - **The daily duet.** A small challenge every day that each of you does your own half of: build five things, win a Market Match round, hide or find a surprise, send a scout, or repair something.
   - When you've both done your part, either of you collects the reward for the town.
