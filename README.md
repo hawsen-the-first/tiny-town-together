@@ -3,18 +3,13 @@
 A mobile-first co-op 3D city builder (three.js r128) for two or more people building one town. You build together live, resources keep growing while you're away, you hide surprises for each other, you play a match-3 to earn blueprints for special buildings, and villagers give you shared goals.
 
 ## What's new
-- **Mysteries.** The Old Stones (a split riddle, solved at night), the Sunken Bell (a split riddle, solved at first light) the Merry Wren (logbook pages from bottles, then a boathouse), and the Lost Map finale, which needs both your spades each end in a celebration and a reward. The Old Stones also bring the Wanderer.
-- **The Almanac.** Five secret buildings found by arranging the town just so, with cryptic hints.
-- **Seasonal festivals** and **postcards**: a shared goal every season, and framed snapshots of your town to keep.
-- **The Thornwick caravan:** daily trades with a neighbouring village, plus eight curios to collect for a museum.
-- **A town cat** to name and cuddle, **notes** pinned to buildings, and a **getting-started guide** for new players.
-- **Together moments.** Wish lanterns need you both online at night, and your wishes are kept in Memories.
-- **Daily reasons to return.** Each day brings a message in a bottle and a daily duet with a streak.
-- **Seasons** follow the calendar: snow, blossom and autumn leaves.
-- **Day and night** follow your own clock, with glowing windows, lanterns, stars and fireflies.
-- **Villager dilemmas** at the council: fishing fleet or nature reserve, bright nights or dark skies.
-- **Economy rebalance.** Income is slower, there's more upkeep, and workplaces, utilities and specials wear out and need repairs, so coins keep mattering.
-- **Sound effects** for the magical moments.
+- **Mysteries.** The Old Stones (a split riddle, solved at night), the Sunken Bell (a split riddle, solved at first light) and the Merry Wren (logbook pages from bottles, then a boathouse). They lead to the Lost Map finale, which needs both your spades.
+- **Secrets and collections.** Five Almanac recipes, eight curios (from the Thornwick caravan, bottles and Market Match golden keys) and a Curio Museum.
+- **A rhythm to play by.** Each day brings a bottle, a duet, the caravan and a cuddle for the cat. Each week brings the Thornwick Cup, each season a festival, and each month an anniversary.
+- **Together.** Wish lanterns and fireworks when you're both online, notes pinned to buildings, postcards, and Memories to keep.
+- **The world.** Seasons and day/night follow your real time, and villagers bring dilemmas to the council.
+- **Economy.** Income is slower, there's more upkeep, and buildings wear out and need repairs.
+- **Comfort.** Sound effects, a battery saver, a getting-started guide and a what's-new card.
 
 ## Self-hosting (homelab)
 
@@ -68,14 +63,8 @@ When the page is served by `server.js`, the server sets `window.TTT_SERVER`, and
 After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist/` are rendered from the SVG.
 
 ## Features
-- **A world in the mist.** Your town starts as a clearing in a 48×48 world. Highlands, marsh, coast and wild forest sit in a random direction for each town, and you can't see them at first.
-  - Build a **Lookout**, then tap the mist to send a scout. The scout takes 12–20 real minutes and comes back with a report in the Journal.
-  - New land brings new terrain: hills for turbines, rock for mines, beaches for docks, and mysterious carved stones.
-- **The council.** You are the town councillors.
-  - Mayor Maple tables five charter motions when the town is ready for them: trade, water, power, streets and transit.
-  - A majority of active councillors (anyone seen in the last 14 days) passes a motion. Every decision is permanent and unlocks one branch while closing the others.
-  - Villagers bring dilemmas to the council as well: Juniper and Captain Wick clash over a fishing fleet versus a nature reserve, and Pip asks for bright nights versus dark skies. Each choice permanently changes how parts of the town produce.
-  - Some options need earlier exploration or decisions: Harbour needs the coast found, buses need paved streets, and trams need a walkable town.
+
+### Building and the economy
 - **Infrastructure.**
   - Water arrives one of two ways: wells cover buildings within 3 tiles, or a river pump feeds pipes under your roads.
   - Power travels along the road network, from wind turbines and watermills or from a coal plant. The coal plant burns wood and its smoke cuts taxes from nearby homes.
@@ -88,6 +77,21 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
   - A broken building makes nothing until it's repaired, for 30% of its build cost. Servicing it before then costs 15%.
   - The Town tab counts broken buildings and has Repair all. So a town left alone for days slowly grinds to a halt rather than piling up coins.
   - Existing towns switch to these rules from the moment they update (`meta.v3`); everything before that keeps the old rates.
+- **Control.** You can see water, power, jobs and traffic as map overlays. Any building can be paused (no output, no upkeep, no workers). The market sells and buys wood and stone (Harbour towns get better prices), and the Town tab breaks down supply, demand and upkeep.
+- **Market Match:** an original match-3 played with town goods. Win blueprint sparks for special buildings, which now also need the right charter branch.
+
+### Exploring and governing
+- **A world in the mist.** Your town starts as a clearing in a 48×48 world. Highlands, marsh, coast and wild forest sit in a random direction for each town, and you can't see them at first.
+  - Build a **Lookout**, then tap the mist to send a scout. The scout takes 12–20 real minutes and comes back with a report in the Journal.
+  - New land brings new terrain: hills for turbines, rock for mines, beaches for docks, and mysterious carved stones.
+- **The council.** You are the town councillors.
+  - Mayor Maple tables five charter motions when the town is ready for them: trade, water, power, streets and transit.
+  - A majority of active councillors (anyone seen in the last 14 days) passes a motion. Every decision is permanent and unlocks one branch while closing the others.
+  - Villagers bring dilemmas to the council as well: Juniper and Captain Wick clash over a fishing fleet versus a nature reserve, and Pip asks for bright nights versus dark skies. Each choice permanently changes how parts of the town produce.
+  - Some options need earlier exploration or decisions: Harbour needs the coast found, buses need paved streets, and trams need a walkable town.
+- **Villagers and milestones:** request chains and shared achievements, now including exploration, council decisions, running water and power.
+
+### Mysteries and secrets
 - **The Almanac.** Five secret buildings are never listed. They appear when someone arranges the town just so: a fountain ringed by parks, an orchard between gardens, two keepsakes from different people side by side, a lookout on a hill, three shops in a row.
   - The Almanac starts as five ??? entries. Cryptic hints are learned by exploring regions, earning Market Match stars and opening messages in bottles.
   - Both players see a celebration when either one discovers a secret.
@@ -97,50 +101,53 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **The Sunken Bell.** In towns with a marsh lake, marsh folk whisper about a bell under the water. The riddle is split between partners again: where the bell lies, and that it rings only at first light for whoever stands on a bridge above it.
   - Build a lane across the lake near the bell and listen between 5 and 8am on your own clock.
   - Ringing it unlocks the Bell Tower.
-- **Seasons.** These follow the real calendar, and you can switch to the southern hemisphere in the Town tab.
-  - Winter brings snow-covered ground, snow-capped pines and falling snow.
-  - Spring brings blossom trees and drifting petals.
-  - Autumn brings golden grass, orange and red trees, and falling leaves.
-- **Seasonal festivals.** Each season has a shared goal in the Council tab: Winter Lights (8 lanterns), Blossom Fair (10 trees and 3 parks), Midsummer Picnic (a fountain and 4 parks) and Harvest Bonfire (200 wood). Opening one brings a celebration, a reward and an entry in Memories, and each festival returns every year.
-- **The Thornwick caravan and curios.** Traders from the neighbouring village bring three new deals every day (Town tab), and each can be taken once a day by either of you. Harbour or railway towns get 25% more from every deal.
-  - Some days the caravan carries a curio, and bottles sometimes do too: eight odd little objects with stories.
-  - Collect all eight and you can build a Curio Museum.
-- **Notes on buildings.** Tap any building and choose Leave a note to pin a message there.
-  - Your partner sees an envelope floating over it, taps to read it, and can send a heart back, which you're told about.
-  - Recent notes are listed in the Town tab.
-- **The town cat.** Once your town has 8 residents, a ginger stray adopts it and pads around the houses.
-  - Tap it for a cuddle and a purr. The first cuddle of the day gives +10 joy, and your partner is told.
-  - Name your cat together in the Town tab.
-- **Getting started.** A checklist at the top of the Council tab walks a new player through the basics. You can hide it.
-- **The Thornwick Cup.** Each week, Thornwick's mayor bets their town can beat yours at something: houses, trees, parks, lanterns, scouts or bottles.
-  - Beat their number together before the week ends and claim the cup (+120 coins, +30 joy, +3 sparks).
-  - Cups won are kept in Memories.
-- **Fireworks.** Set them off from Who's here for 30 coins. Anyone else online sees the same show, and they're best after dark.
-- **Anniversaries.** Each month on the day your town was founded, you get a card summing up how far you've come, followed by fireworks.
-- **Postcards.** The camera button under the layers button takes a framed snapshot of your town, captioned "Greetings from…" with the date, season and both your names. Save it, or long-press it on a phone.
 - **The Merry Wren.** Once you've found the coast, some bottles carry torn pages from a lost ship's log, three in all, each saying where she lies.
   - With all three, a broken mast shows above the waves and you learn to build a Boathouse.
   - Build one on the beach right beside the wreck and row out for her treasure and a Ship's Figurehead.
 - **The Lost Map (finale).** Owning the map fragment curio and having solved the Merry Wren puts an X on the map, far from home.
   - Digging there takes three digs, one per person per day, and both of you have to take part.
   - The chest holds the Wanderer's story, which ties the stones, the bell and the ship together, plus a big reward and the Moonlit Arch.
-- **Settings** (Town tab): sound effects, seasons hemisphere, and a battery saver that turns off shadows, renders at a lower resolution and caps the frame rate at 30 fps.
-- **What's new card.** After an update, returning players see a short list of what's new, once.
-- **Sound effects.** Soft synthesised chimes play for discoveries, bottles, the waking stones and the bell. You can switch them off in the Town tab.
-- **The daily duet.** A small challenge every day that each of you does your own half of: build five things, win a Market Match round, hide or find a surprise, send a scout, or repair something.
-  - When you've both done your part, either of you collects the reward for the town.
-  - Consecutive days build a streak worth more coins, up to a week.
-- **Wish lanterns.** When you're both online after dark, either of you can light a wish lantern from Who's here, and the other is invited to light theirs.
-  - The lanterns rise together over the town.
-  - Both wishes are kept in the Town tab's Memories, once a night.
+- **The Thornwick caravan and curios.** Traders from the neighbouring village bring three new deals every day (Town tab), and each can be taken once a day by either of you. Harbour or railway towns get 25% more from every deal.
+  - Some days the caravan carries a curio, and bottles sometimes do too: eight odd little objects with stories.
+  - Collect all eight and you can build a Curio Museum.
+
+### Daily, weekly and seasonal
 - **Messages in bottles.** Each day a bottle washes up somewhere along your revealed shores and riverbanks, in the same place for every player. Whoever spots it first opens it.
   - It holds an Almanac hint, treasure, blueprint sparks or a note. Notes are sometimes sweet, sometimes silly, and occasionally a sailor's clue to the Old Stones.
   - Your partner is told when you've got there first.
-- **Day and night.** These follow each player's own clock: dusk, a starry night with glowing windows, street lamps and fireflies, then dawn. Lanterns light the way, and some things only show themselves after dark.
-- **Control.** You can see water, power, jobs and traffic as map overlays. Any building can be paused (no output, no upkeep, no workers). The market sells and buys wood and stone (Harbour towns get better prices), and the Town tab breaks down supply, demand and upkeep.
-- **Market Match:** an original match-3 played with town goods. Win blueprint sparks for special buildings, which now also need the right charter branch.
-- **Villagers and milestones:** request chains and shared achievements, now including exploration, council decisions, running water and power.
+- **The daily duet.** A small challenge every day that each of you does your own half of: build five things, win a Market Match round, hide or find a surprise, send a scout, or repair something.
+  - When you've both done your part, either of you collects the reward for the town.
+  - Consecutive days build a streak worth more coins, up to a week.
+- **The Thornwick Cup.** Each week, Thornwick's mayor bets their town can beat yours at something: houses, trees, parks, lanterns, scouts or bottles.
+  - Beat their number together before the week ends and claim the cup (+120 coins, +30 joy, +3 sparks).
+  - Cups won are kept in Memories.
+- **Seasonal festivals.** Each season has a shared goal in the Council tab: Winter Lights (8 lanterns), Blossom Fair (10 trees and 3 parks), Midsummer Picnic (a fountain and 4 parks) and Harvest Bonfire (200 wood). Opening one brings a celebration, a reward and an entry in Memories, and each festival returns every year.
+- **Anniversaries.** Each month on the day your town was founded, you get a card summing up how far you've come, followed by fireworks.
+
+### Together
 - **Surprises:** hide a keepsake with a note for your partner to hunt down.
+- **Notes on buildings.** Tap any building and choose Leave a note to pin a message there.
+  - Your partner sees an envelope floating over it, taps to read it, and can send a heart back, which you're told about.
+  - Recent notes are listed in the Town tab.
+- **Wish lanterns.** When you're both online after dark, either of you can light a wish lantern from Who's here, and the other is invited to light theirs.
+  - The lanterns rise together over the town.
+  - Both wishes are kept in the Town tab's Memories, once a night.
+- **Fireworks.** Set them off from Who's here for 30 coins. Anyone else online sees the same show, and they're best after dark.
+- **The town cat.** Once your town has 8 residents, a ginger stray adopts it and pads around the houses.
+  - Tap it for a cuddle and a purr. The first cuddle of the day gives +10 joy, and your partner is told.
+  - Name your cat together in the Town tab.
+- **Postcards.** The camera button under the layers button takes a framed snapshot of your town, captioned "Greetings from…" with the date, season and both your names. Save it, or long-press it on a phone.
+
+### Atmosphere and settings
+- **Day and night.** These follow each player's own clock: dusk, a starry night with glowing windows, street lamps and fireflies, then dawn. Lanterns light the way, and some things only show themselves after dark.
+- **Seasons.** These follow the real calendar, and you can switch to the southern hemisphere in the Town tab.
+  - Winter brings snow-covered ground, snow-capped pines and falling snow.
+  - Spring brings blossom trees and drifting petals.
+  - Autumn brings golden grass, orange and red trees, and falling leaves.
+- **Sound effects.** Soft synthesised chimes play for discoveries, bottles, the waking stones and the bell. You can switch them off in the Town tab.
+- **Settings** (Town tab): sound effects, seasons hemisphere, and a battery saver that turns off shadows, renders at a lower resolution and caps the frame rate at 30 fps.
+- **What's new card.** After an update, returning players see a short list of what's new, once.
+- **Getting started.** A checklist at the top of the Council tab walks a new player through the basics. You can hide it.
 
 ## Multiplayer model (why it doesn't conflict)
 - **Each tile is its own document** (`cities/{town}/tiles/{x}_{y}`). Building on different tiles never conflicts. On the same tile, the last write wins, and only the winning building is charged.
@@ -162,6 +169,8 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **Claims** (`claims/{questOrMilestoneId}`) and **blueprint unlocks** (`unlocks/{building}`) are one document per id. If both players tap at once, the reward or cost still counts once.
 - **Shared sparks** = sum of all players' sparks + spark rewards from claims − blueprint costs.
 - **Gifts** (`gifts/{id}`): only the person who hid one sees its marker.
+- **Write-once records:** discoveries (Almanac secrets and solved mysteries), finds (bottles, duets, festivals, caravan trades, cuddles, digs, cups, keys, wishes) and council decisions are stored once, and the first write stands. On the self-hosted server this is enforced, so two players tapping at the same moment can't both claim a reward.
+- **Notes** (`notes/{id}`): pinned to a tile and marked read by the recipient.
 - **Presence** (`room.join('town-{code}')`): live cursors, labels like "is playing Market Match", and waves.
 - **Fallback:** with no Claude runtime (preview or PWA), it uses localStorage, and tabs sync through BroadcastChannel.
 
