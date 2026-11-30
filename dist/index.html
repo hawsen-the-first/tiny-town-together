@@ -751,6 +751,7 @@ function totals(t) {
   for (const tile of S.tiles.values()) { const d = B[tile.t]; if (!d) continue; for (const k of RES) r[k] -= d.cost[k] || 0; if (tile.clr) r.w += 3; }
   r.j -= GIFT_COST * S.gifts.size;
   if (S.discoveries.has('stones')) { r.c += 150; r.j += 30; }
+  for (const f of S.finds.values()) { const g = BOTTLE_GIFT[f.kind]; if (g) for (const k in g) r[k] += g[k]; }
   for (const e of S.exps.values()) { r.c -= 20 + (e.rush ? 40 : 0); r.w -= 10; }
   for (const id of S.claims.keys()) { const c = CLAIM[id]; if (c) for (const k of RES) r[k] += (c.r[k] || 0) - ((c.give && c.give[k]) || 0); }
   for (const [id, p] of S.players) if (id !== S.uid) for (const k of RES) r[k] += p.banked[k];
@@ -774,7 +775,7 @@ function mutate(changes, refund) {
   });
 }
 function sparks() {
-  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0);
+  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0) + [...S.finds.values()].filter(f => f.kind === 'sparks').length * 3;
   for (const [id, p] of S.players) if (id !== S.uid) n += p.sparks;
   for (const id of S.claims.keys()) n += (CLAIM[id] && CLAIM[id].r.sp) || 0;
   for (const id of S.unlocks.keys()) n -= B[id].bp;
@@ -1315,7 +1316,7 @@ function syncTiles() {
     fresh.delete(id); objs.set(id, rec);
   }
   for (const k of dirty) buildDecor(...k.split('_').map(Number));
-  syncGiftMarks(); syncVehicles(); syncGlows(); if (OV.mode) buildOverlay();
+  syncGiftMarks(); syncVehicles(); syncGlows(); syncBottle(); if (OV.mode) buildOverlay();
 }
 function syncGiftMarks() {
   const want = new Set();
@@ -1547,6 +1548,7 @@ function setSel(x, y, color) { sel.visible = inGrid(x, y); sel.position.set(x + 
 function tapAt(px, py) {
   const [x, y] = tileAt(px, py);
   closeSheet();
+  { const bs = bottleSpot(); if (bs && !S.finds.has('b' + dayNo()) && bs[0] === x && bs[1] === y) return openBottle(); }
   for (const o of npcs) { if (!npcVisible(o.n)) continue; const [sx, sy, vis] = toScreen(o.x, .2, o.z); if (vis && Math.hypot(sx - px, sy - py) < Math.max(22, 340 / cam.dist)) return openNpc(o.n); }
   if (!inGrid(x, y)) { sel.visible = false; return; }
   if (!revealed(x, y)) { sel.visible = false; return exploreSheet(x, y); }
@@ -1745,6 +1747,62 @@ function renderAlmanac() {
     <div class="list">${order.map((r, i) => { const d = S.discoveries.get(r.id), sec = Object.keys(B).find(k => B[k].secret === r.id);
       return d ? `<div class="item"><img alt="" src="${THUMB[sec] || ''}"><div><span class="who">${esc(r.n)}</span><q>${esc(r.how[0].toUpperCase() + r.how.slice(1))} · found by ${esc(nm(d.by))}</q></div><span class="when">${ago(d.at)}</span></div>`
         : `<div class="item" style="grid-template-columns:36px 1fr"><b class="d" style="font-size:22px;text-align:center;color:#c9b285">?</b><div><span class="who">???</span><q>${i < hk ? '“' + esc(r.hint) + '”' : 'Not yet learned'}</q></div></div>`; }).join('')}</div>`;
+}
+
+// ---------- messages in bottles: one washes up somewhere along the water each day ----------
+const BOTTLE_GIFT = {treasure:{c:60, w:30, s:20}, note:{j:15}, hint:{j:5}};
+const NOTES = ['Whoever finds this: you are doing brilliantly. The other one owes you a cup of tea.', 'If you are reading this, look up and smile at whoever you are building this town with.',
+  'I buried nothing here. But you did look, and that is half the fun.', 'Roses are red, lanes are cobbled, this town looks lovely, even if it wobbled.',
+  'Note to self: one more house. Just one. Okay, two.', 'The best thing about this town is who you are building it with.',
+  'A wise mayor once said: never trust a gnome with a fishing rod.', 'Tonight, go for a walk together under your own real stars.'];
+const SAILOR = 'Old sailors say carved stones listen only to fire, and only when the stars are watching.';
+const dayNo = () => Math.floor(now() / DAY);
+let bottleCache = {k:'', spot:null}, bottleMesh = null;
+const TWINKLE = new THREE.SpriteMaterial({map:glowTex, color:'#ffffff', blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, opacity:.9});
+function bottleSpot() {
+  const d = dayNo(), k = d + ':' + S.open.size + ':' + S.tiles.size + ':' + S.cid; if (bottleCache.k === k) return bottleCache.spot;
+  let best = null, bh = Infinity;
+  for (let y = WMIN; y <= WMAX; y++) for (let x = WMIN; x <= WMAX; x++) {
+    const t = terr(x, y); if ('owx'.includes(t) || !revealed(x, y) || S.tiles.has(x + '_' + y) || !nearT(x, y, ['o', 'w'])) continue;
+    const h = hashStr(S.cid + ':bottle:' + d + ':' + x + ',' + y); if (h < bh) { bh = h; best = [x, y]; }
+  }
+  bottleCache = {k, spot:best}; return best;
+}
+function bottleKind(d) { const ks = ['hint', 'treasure', 'note', 'sparks', 'treasure', 'note'], k = ks[hashStr(S.cid + ':bk:' + d) % ks.length]; return k === 'hint' && hintsKnown() >= RECIPES.length ? 'treasure' : k; }
+function syncBottle() {
+  const s = bottleSpot(), show = s && S.ready && !S.finds.has('b' + dayNo());
+  if (!show) { if (bottleMesh) bottleMesh.visible = false; return; }
+  if (!bottleMesh) {
+    bottleMesh = new THREE.Mesh(M().cyl(.07, .07, .22, '#5fbf8f', 0, 0, 0, {seg:10}).cyl(.03, .05, .08, '#5fbf8f', 0, .22, 0, {seg:8}).cyl(.03, .03, .04, '#a8693a', 0, .3, 0, {seg:8}).box(.05, .12, .01, '#fff3d6', 0, .05, .07).geo(), new THREE.MeshLambertMaterial({vertexColors:true, transparent:true, opacity:.9}));
+    bottleMesh.rotation.z = 1.2; bottleMesh.scale.setScalar(1.7); const g = new THREE.Sprite(TWINKLE); g.scale.setScalar(.5); g.position.set(0, .12, 0); g.userData.tw = 1; bottleMesh.add(g); scene.add(bottleMesh);
+  }
+  bottleMesh.visible = true; bottleMesh.userData.at = s; bottleMesh.position.set(s[0] + .5, baseY(...s) + .08, s[1] + .5);
+}
+function openBottle() {
+  const id = 'b' + dayNo(); if (S.finds.has(id)) return;
+  if (!S.canWrite) return toast('This town is view only for you.');
+  const kind = bottleKind(dayNo()), doc = {by:S.uid, at:now(), kind};
+  S.finds.set(id, doc); write('finds', id, doc).catch(writeFail); syncBottle();
+  showBottle(doc, true); refresh();
+}
+function bottleText(f) {
+  if (f.kind === 'hint') { const r = recipeOrder()[Math.max(0, hintsKnown() - 1)]; return {title:'A torn page', body:`A page from someone's almanac, the ink half washed away: <blockquote>“${esc(r ? r.hint : 'Look closer at your own town.')}”</blockquote>It's been added to your Almanac.`}; }
+  if (f.kind === 'treasure') return {title:'Treasure!', body:`Wrapped in oilcloth: a pouch of coins, some seasoned planks and a few cut stones.<div class="rw" style="justify-content:center;margin:8px 0 0">${ICON.c}+60 ${ICON.w}+30 ${ICON.s}+20</div>`};
+  if (f.kind === 'sparks') return {title:'A spark in a jar', body:`Inside, three tiny blue lights fizz and dance. Blueprint sparks!<div class="rw" style="justify-content:center;margin:8px 0 0">${ICON.sp}+3 sparks</div>`};
+  const d = Math.floor(f.at / DAY), note = stonesFound() && !S.discoveries.has('stones') && d % 2 === 0 ? SAILOR : NOTES[hashStr(S.cid + ':note:' + d) % NOTES.length];
+  return {title:'A note', body:`<blockquote>“${esc(note)}”</blockquote><div class="rw" style="justify-content:center;margin:0">${ICON.j}+15</div>`};
+}
+function showBottle(f, mine) {
+  const t = bottleText(f); if (mine) confetti();
+  modal(`<h2>${mine ? 'A message in a bottle' : esc(nm(f.by)) + ' found a bottle'}</h2><p><b>${t.title}.</b> ${t.body}</p><p class="hint">Another bottle will wash up tomorrow, somewhere along the water.</p><button class="btn" id="mclose">Lovely</button>`);
+  $('#mclose').onclick = closeModal;
+}
+function ingestFinds(list) {
+  const before = S.finds, m = new Map();
+  for (const [id, d] of list) if (/^b\d+$/.test(id) && d && ['hint', 'treasure', 'note', 'sparks'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind});
+  S.finds = m;
+  if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) toast(`${nm(f.by)} found today's message in a bottle!`);
+  syncBottle(); refresh();
 }
 
 // ---------- mystery: the Old Stones ----------
@@ -2088,10 +2146,11 @@ function renderAll() {
   const mine = giftsForMe();
   const fd = $('#findDot'); fd.hidden = !mine.length; fd.textContent = mine.length;
   if (S.tab === 'find') {
-    $('#findBox').innerHTML = mine.length
+    const bt = S.finds.get('b' + dayNo()), bLine = bottleSpot() ? (bt ? `<p class="hint">${bt.by === S.uid ? 'You' : esc(nm(bt.by))} opened today's message in a bottle. Another washes up tomorrow.</p>` : '<p class="hint"><b>A bottle washed up somewhere along the water today.</b> Whoever spots it first can open it.</p>') : '';
+    $('#findBox').innerHTML = bLine + (mine.length
       ? `<h3>${mine.length === 1 ? 'A surprise is' : mine.length + ' surprises are'} hidden for you</h3><p class="hint">Tap anywhere on the map to search. The ring tells you how close you are.</p><div id="heat"></div>
          <div class="list">${mine.map(g => `<div class="item"><i class="pip" style="background:${colOf(g.by)}"></i><div><span class="who">From ${esc(nm(g.by))}</span><q>${g.hint ? esc(g.hint) : 'No hint. Good luck!'}</q></div><span class="when">${ago(g.at)}</span></div>`).join('')}</div>`
-      : `<h3>Nothing hidden for you yet</h3><div class="empty">When someone hides a surprise in town, it shows up here and you can hunt for it. Why not hide one for them first?</div><div class="rowb"><button class="btn" id="goHide">Hide a surprise</button></div>`;
+      : `<h3>Nothing hidden for you yet</h3><div class="empty">When someone hides a surprise in town, it shows up here and you can hunt for it. Why not hide one for them first?</div><div class="rowb"><button class="btn" id="goHide">Hide a surprise</button></div>`);
     const gh = $('#goHide'); if (gh) gh.onclick = () => setTab('hide');
   }
   if (S.tab === 'hide') {
@@ -2155,6 +2214,7 @@ function renderTown() {
   for (const [id, u] of S.unlocks) ev.push([u.at, u.by, `unlocked the ${B[id].n.toLowerCase()} blueprint`]);
   for (const v of S.votes.values()) { const m = MOTIONS.find(x => x.id === v.m), o = m && m.opts.find(x => x.id === v.c); if (o) ev.push([v.at, v.by, `voted for ${o.n.toLowerCase()}`]); }
   for (const [k, e] of S.exps) { ev.push([e.at, e.by, `sent a scout ${compass(...k.split('_').map(Number))}`]); }
+  for (const f of S.finds.values()) ev.push([f.at, f.by, 'opened a message in a bottle']);
   for (const [id, d] of S.discoveries) { const r = RECIPES.find(x => x.id === id); ev.push([d.at, d.by, r ? `discovered the ${r.n}` : 'woke the old stones']); }
   ev.sort((a, b) => b[0] - a[0]);
   $('#feed').innerHTML = ev.length ? `<div class="list">${ev.slice(0, 12).map(([at, by, txt]) => `<div class="item"><i class="pip" style="background:${colOf(by)}"></i><div><span class="who">${esc(nm(by))}</span> ${esc(txt)}</div><span class="when">${ago(at)}</span></div>`).join('')}</div>` : '<div class="empty">Nothing built yet. The first road is the hardest.</div>';
@@ -2183,6 +2243,7 @@ function tick() {
     if (fresh_.length && S.ready) toast(fresh_.length === 1 ? `The ${B[S.tiles.get(fresh_[0]).t].n.toLowerCase()} has broken down. Tap it to repair.` : `${fresh_.length} buildings have broken down. Repair them from the Town tab.`);
     syncTiles(); refresh();
   }
+  if (S.ready && dayNo() !== S.bottleDay) { S.bottleDay = dayNo(); syncBottle(); if (bottleSpot() && !S.finds.has('b' + dayNo())) setTimeout(() => toast('Something glints by the water today…'), 2500); }
   const nb = brokenIds().length, td = $('#townDot'); if (td) { td.hidden = !nb; td.textContent = nb; }
   for (const t of ['bulldoze', ...ORDER]) {
     const el = $('#c-' + t), b = el.parentElement;
@@ -2307,6 +2368,7 @@ function welcomeBack(since) {
   const lines = [`<li>The town made ${RES.filter(k => made[k] >= 1).map(k => `<b>${fmt(made[k])}</b> ${RNAME[k]}`).join(', ') || 'a little'}.</li>`];
   if (built) lines.push(`<li><b>${esc([...who].map(nm).join(' & '))}</b> built ${built} new thing${built > 1 ? 's' : ''}.</li>`);
   for (const g of found) lines.push(`<li><b>${esc(nm(g.foundBy))}</b> found your ${esc(B[g.k].n.toLowerCase())}${g.love ? ' and sent a heart' : ''}.</li>`);
+  if (bottleSpot() && !S.finds.has('b' + dayNo())) lines.push('<li>A <b>message in a bottle</b> has washed up somewhere along the water.</li>');
   const nbk = brokenIds().length; if (nbk) lines.push(`<li><b>${nbk} building${nbk > 1 ? 's' : ''}</b> broke down and need${nbk > 1 ? '' : 's'} repairs (Town tab).</li>`);
   const gr = goalsInfo().ready; if (gr) lines.push(`<li><b>${gr} goal${gr > 1 ? 's are' : ' is'}</b> ready to collect in Goals.</li>`);
   if (waiting) lines.push(`<li><b>${waiting} surprise${waiting > 1 ? 's are' : ' is'}</b> hidden for you. Open Find to hunt.</li>`);
@@ -2458,6 +2520,7 @@ async function connect(cid) {
   S.unsubs.push(S.store.watch('decisions', l => ingestDecisions(l), err));
   S.unsubs.push(S.store.watch('expeditions', l => ingestExps(l), err));
   S.unsubs.push(S.store.watch('discoveries', l => ingestDiscoveries(l), err));
+  S.unsubs.push(S.store.watch('finds', l => ingestFinds(l), err));
   S.unsubs.push(S.store.watchMeta(m => { S.meta = {name:String((m && m.name) || '').slice(0, 32), v2:num(m && m.v2), v3:num(m && m.v3)}; if (S.meta.v3 && S.meta.v3 !== ENG.v3) { ENG.v3 = S.meta.v3; ENG.groups = []; } $('#cityName').textContent = S.meta.name || 'Our Little Town'; if (S.meta.v2 && S.meta.v2 !== ENG.epoch) { ENG.epoch = S.meta.v2; ENG.groups = []; engineRecompute(); } markReady('meta', false); refresh(); }, err));
   try { S.room = link ? link.room : c.db && c.room ? await c.room.join('town-' + cid) : (!c.db ? localRoom(cid, c.uid) : null); } catch (e) { S.room = null; }
   if (S.room) {
@@ -2856,6 +2919,7 @@ function frameBody(t) {
     const [sx, sy, vis] = toScreen(pm.x + .5, .5, pm.y + .5);
     pm.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; pm.el.style.opacity = vis ? 1 : 0;
   }
+  if (bottleMesh && bottleMesh.visible) { bottleMesh.position.y = baseY(...bottleMesh.userData.at) + .08 + Math.sin(t / 500) * .04; bottleMesh.rotation.y = Math.sin(t / 1300) * .5; TWINKLE.opacity = .45 + .45 * Math.abs(Math.sin(t / 450)); }
   animateNight(t);
   renderer.render(scene, camera);
 }

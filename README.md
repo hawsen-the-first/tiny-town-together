@@ -79,6 +79,9 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **The Old Stones.** Carved stones lie hidden somewhere in each town's wild forest. Once a scout finds them, the riddle carved on them is split between the councillors: each of you can read only your own half, so you have to compare notes (playing solo, you see both).
   - The answer is to put a flame beside every stone and come back at night on your own clock.
   - Waking them raises a glowing Stone Circle (coins, joy and sparks) and brings the Wanderer, a hooded traveller with requests that lead to the rest of the town's secrets.
+- **Messages in bottles.** Each day a bottle washes up somewhere along your revealed shores and riverbanks, in the same place for every player. Whoever spots it first opens it.
+  - It holds an Almanac hint, treasure, blueprint sparks or a note. Notes are sometimes sweet, sometimes silly, and occasionally a sailor's clue to the Old Stones.
+  - Your partner is told when you've got there first.
 - **Day and night.** These follow each player's own clock: dusk, a starry night with glowing windows, street lamps and fireflies, then dawn. Lanterns light the way, and some things only show themselves after dark.
 - **Control.** You can see water, power, jobs and traffic as map overlays. Any building can be paused (no output, no upkeep, no workers). The market sells and buys wood and stone (Harbour towns get better prices), and the Town tab breaks down supply, demand and upkeep.
 - **Market Match:** an original match-3 played with town goods. Win blueprint sparks for special buildings, which now also need the right charter branch.
