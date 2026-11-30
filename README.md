@@ -76,6 +76,9 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **The Almanac.** Five secret buildings are never listed. They appear when someone arranges the town just so: a fountain ringed by parks, an orchard between gardens, two keepsakes from different people side by side, a lookout on a hill, three shops in a row.
   - The Almanac starts as five ??? entries. Cryptic hints are learned by exploring regions, earning Market Match stars and opening messages in bottles.
   - Both players see a celebration when either one discovers a secret.
+- **The Old Stones.** Carved stones lie hidden somewhere in each town's wild forest. Once a scout finds them, the riddle carved on them is split between the councillors: each of you can read only your own half, so you have to compare notes (playing solo, you see both).
+  - The answer is to put a flame beside every stone and come back at night on your own clock.
+  - Waking them raises a glowing Stone Circle (coins, joy and sparks) and brings the Wanderer, a hooded traveller with requests that lead to the rest of the town's secrets.
 - **Day and night.** These follow each player's own clock: dusk, a starry night with glowing windows, street lamps and fireflies, then dawn. Lanterns light the way, and some things only show themselves after dark.
 - **Control.** You can see water, power, jobs and traffic as map overlays. Any building can be paused (no output, no upkeep, no workers). The market sells and buys wood and stone (Harbour towns get better prices), and the Town tab breaks down supply, demand and upkeep.
 - **Market Match:** an original match-3 played with town goods. Win blueprint sparks for special buildings, which now also need the right charter branch.

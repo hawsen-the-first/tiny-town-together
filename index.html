@@ -284,6 +284,8 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
         <div id="econ"></div>
         <h3>Market</h3>
         <div id="trade"></div>
+        <h3>Mysteries</h3>
+        <div id="mysteries"></div>
         <h3>Almanac</h3>
         <div id="almanac"></div>
         <h3>Journal</h3>
@@ -465,7 +467,15 @@ const NPCS = [
     {id:'w6', t:'Send scouts past the mist three times.', need:['regions',3], r:{j:80}},
     {id:'w7', t:'Settle four big questions in council.', need:['council',4], r:{c:500,sp:10}},
   ]},
+  {id:'wanderer', n:'The Wanderer', role:'A hooded traveller', appears:'stones', col:'#3b2f5c', hat:'#2a2142', skin:'#d8b49a', bye:'You have found everything this land was hiding. For now.', q:[
+    {id:'x1', t:'The stones were only the first secret. Find three in your Almanac.', need:['secrets',3], r:{sp:4}},
+    {id:'x2', t:'The sea brings messages to those who look. Open three bottles.', need:['bottles',3], r:{c:150,j:30}},
+    {id:'x3', t:'Walk further than anyone has. Explore eight regions.', need:['regions',8], r:{sp:6}},
+    {id:'x4', t:'Light ten lanterns, so I can find my way back.', need:['lantern',10], r:{j:60}},
+    {id:'x5', t:'Uncover every secret in the Almanac.', need:['secrets',5], r:{c:500,sp:10}},
+  ]},
 ];
+const npcVisible = n => !n.appears || S.discoveries.has(n.appears);
 const MILES = [
   ...[10,25,50,100,150].map((v, i) => ({id:'pop' + v, n:v + ' residents', k:'pop', v, r:{c:[30,60,120,240,400][i]}})),
   ...[10,25,50].map((v, i) => ({id:'bld' + v, n:v + ' buildings', k:'bld', v, r:i ? {w:[0,80,160][i], s:[0,40,100][i]} : {w:30}})),
@@ -731,6 +741,7 @@ function totals(t) {
   for (const k of RES) r[k] += a[k];
   for (const tile of S.tiles.values()) { const d = B[tile.t]; if (!d) continue; for (const k of RES) r[k] -= d.cost[k] || 0; if (tile.clr) r.w += 3; }
   r.j -= GIFT_COST * S.gifts.size;
+  if (S.discoveries.has('stones')) { r.c += 150; r.j += 30; }
   for (const e of S.exps.values()) { r.c -= 20 + (e.rush ? 40 : 0); r.w -= 10; }
   for (const id of S.claims.keys()) { const c = CLAIM[id]; if (c) for (const k of RES) r[k] += (c.r[k] || 0) - ((c.give && c.give[k]) || 0); }
   for (const [id, p] of S.players) if (id !== S.uid) for (const k of RES) r[k] += p.banked[k];
@@ -754,7 +765,7 @@ function mutate(changes, refund) {
   });
 }
 function sparks() {
-  let n = S.me.sparks;
+  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0);
   for (const [id, p] of S.players) if (id !== S.uid) n += p.sparks;
   for (const id of S.claims.keys()) n += (CLAIM[id] && CLAIM[id].r.sp) || 0;
   for (const id of S.unlocks.keys()) n -= B[id].bp;
@@ -1177,6 +1188,7 @@ function npcGeo(n) {
   if (n.id === 'maple') m.cyl(.1, .1, .012, n.hat, 0, .33, 0).cyl(.06, .06, .11, n.hat, 0, .335, 0).cyl(.061, .061, .02, '#ff6b4a', 0, .35, 0);
   if (n.id === 'pip') m.cyl(.06, .055, .06, n.hat, 0, .32, 0).ball(.075, n.hat, 0, .41, 0, {d:1}).box(.16, .1, .01, '#fffaf0', 0, .04, .1);
   if (n.id === 'juni') m.cyl(.14, .14, .012, n.hat, 0, .32, 0).cyl(.055, .065, .06, n.hat, 0, .325, 0).ball(.03, '#ff5f8a', .05, .37, .03);
+  if (n.id === 'wanderer') m.cone(.13, .3, n.col, 0, .02, 0, {seg:8}).cone(.09, .16, n.hat, 0, .26, 0, {seg:8}).box(.015, .5, .015, '#7a4a2c', .13, 0, .03).ball(.03, '#7fe9ff', .13, .5, .03);
   if (n.id === 'wick') m.cyl(.08, .08, .05, n.hat, 0, .32, 0).box(.09, .012, .07, n.hat, 0, .32, .07).ball(.05, '#fffaf0', 0, .2, .07, {sc:[1.4, .8, .6]});
   return m.geo();
 }
@@ -1526,7 +1538,7 @@ function setSel(x, y, color) { sel.visible = inGrid(x, y); sel.position.set(x + 
 function tapAt(px, py) {
   const [x, y] = tileAt(px, py);
   closeSheet();
-  for (const o of npcs) { const [sx, sy, vis] = toScreen(o.x, .2, o.z); if (vis && Math.hypot(sx - px, sy - py) < Math.max(22, 340 / cam.dist)) return openNpc(o.n); }
+  for (const o of npcs) { if (!npcVisible(o.n)) continue; const [sx, sy, vis] = toScreen(o.x, .2, o.z); if (vis && Math.hypot(sx - px, sy - py) < Math.max(22, 340 / cam.dist)) return openNpc(o.n); }
   if (!inGrid(x, y)) { sel.visible = false; return; }
   if (!revealed(x, y)) { sel.visible = false; return exploreSheet(x, y); }
   sendPresence(x, y);
@@ -1604,6 +1616,7 @@ function bulldoze(x, y) {
 function inspect(x, y) {
   const id = x + '_' + y, t = S.tiles.get(id);
   setSel(x, y, '#ffffff');
+  if (!t && terr(x, y) === 'x') return stonesSheet();
   if (!t) { const tr = terr(x, y); return toast({w:'Water. Lanes, streets and railways can bridge it.', f:'Wild trees. Build here to clear them for +3 wood.', h:'A windy hilltop. Turbines run twice as strong up here.', r:'Bare rock. Only a mine can work it.', m:'Marsh. Only lanes, parks and trees will hold.', b:'Sandy beach.', x:'Mossy carved stones. Who put them here, and why?'}[tr] || 'Open grass, ready to build on.'); }
   const d = B[t.t], st = (ENG.cur && ENG.cur.info.get(id)) || {}, pct = v => Math.round(v * 100) + '%';
   const now_ = RES.filter(k => d.rate[k]).map(k => `${ICON[k]}${(d.rate[k] * (st.mult ?? 1)).toFixed(1).replace('.0', '')}`).join(' ');
@@ -1710,7 +1723,8 @@ function ingestDiscoveries(list) {
   const before = S.discoveries, m = new Map();
   for (const [id, d] of list) if (RECIPES.some(r => r.id === id) || id === 'stones') m.set(id, {by:String((d && d.by) || ''), at:num(d && d.at)});
   S.discoveries = m;
-  if (S.ready) for (const [id, d] of m) if (!before.has(id) && d.by !== S.uid) { const r = RECIPES.find(x => x.id === id); if (r) celebrateDiscovery(r, d.by); }
+  if (S.ready) for (const [id, d] of m) if (!before.has(id) && d.by !== S.uid) { const r = RECIPES.find(x => x.id === id); if (r) celebrateDiscovery(r, d.by); else if (id === 'stones') celebrateStones(d.by); }
+  syncGlows();
   resolveNames([...m.values()].map(d => d.by)); refresh();
 }
 // how many hints the town has learned: one per region explored, one per 4 puzzle stars, plus hints from bottles
@@ -1722,6 +1736,47 @@ function renderAlmanac() {
     <div class="list">${order.map((r, i) => { const d = S.discoveries.get(r.id), sec = Object.keys(B).find(k => B[k].secret === r.id);
       return d ? `<div class="item"><img alt="" src="${THUMB[sec] || ''}"><div><span class="who">${esc(r.n)}</span><q>${esc(r.how[0].toUpperCase() + r.how.slice(1))} · found by ${esc(nm(d.by))}</q></div><span class="when">${ago(d.at)}</span></div>`
         : `<div class="item" style="grid-template-columns:36px 1fr"><b class="d" style="font-size:22px;text-align:center;color:#c9b285">?</b><div><span class="who">???</span><q>${i < hk ? '“' + esc(r.hint) + '”' : 'Not yet learned'}</q></div></div>`; }).join('')}</div>`;
+}
+
+// ---------- mystery: the Old Stones ----------
+const ruinTiles = () => [...WT].filter(([, t]) => t === 'x').map(([k]) => k.split('_').map(Number));
+const stonesFound = () => ruinTiles().some(([x, y]) => revealed(x, y));
+const flameBy = ([x, y]) => D4.some(([a, b]) => isT(x + a, y + b, 'lantern', 'k_lamp'));
+const RIDDLE = {A:'Five stones sleep in the wild wood, and none of them will speak by day.', B:'Set a flame beside each one, then come back when the stars are out.'};
+function myHalves() { const cs = councillors().slice().sort(); if (cs.length < 2) return ['A', 'B']; return [cs.indexOf(S.uid) % 2 ? 'B' : 'A']; }
+function stonesSheet() {
+  const sh = $('#sheet'), woke = S.discoveries.get('stones'), halves = myHalves(), ready = ruinTiles().every(flameBy), night = isNight();
+  const body = woke ? `<p class="say">The circle hums softly. ${esc(nm(woke.by))} woke the stones ${ago(woke.at)}, and the Wanderer has been walking your lanes ever since.</p>`
+    : `<p class="hint" style="margin:10px 0 4px">Mossy stones carved with spirals, set in a pattern long ago. ${halves.length === 2 ? 'The riddle carved here reads:' : 'You can make out half of the riddle carved here:'}</p>
+       ${halves.map(h => `<p class="say" style="margin:6px 0">“${RIDDLE[h]}”</p>`).join('')}
+       ${halves.length === 1 ? '<p class="hint" style="margin:4px 0 0">The rest is worn away on your side. Your partner might be able to read it.</p>' : ''}
+       ${ready && night ? '<p class="hint" style="margin:6px 0 0;color:#1f6fd0"><b>The carvings are glowing faintly…</b></p>' : ''}`;
+  sh.innerHTML = `<div class="top"><img alt="" src="${THUMB.circle}"><div><h3 style="margin:0">The Old Stones</h3><div class="hint" style="margin:0">${woke ? 'A mystery solved' : 'A mystery'}</div></div><button class="x" id="shx" aria-label="Close">×</button></div>${body}
+    ${woke ? '' : `<div class="rowb" style="margin:10px 0 0"><button class="btn${ready && night ? '' : ' alt'}" id="wake">Touch the stones</button></div>`}`;
+  sh.hidden = false; placeFloating(); $('#shx').onclick = closeSheet;
+  const w = $('#wake'); if (w) w.onclick = wakeStones;
+}
+function wakeStones() {
+  if (S.discoveries.has('stones')) return;
+  if (!(ruinTiles().every(flameBy) && isNight())) { closeSheet(); return toast('You lay a hand on the cold stone. Nothing stirs… yet.'); }
+  if (!S.canWrite) return toast('This town is view only for you.');
+  const doc = {by:S.uid, at:now()}; S.discoveries.set('stones', doc); write('discoveries', 'stones', doc).catch(writeFail);
+  const rs = ruinTiles(), centre = rs.reduce((b, p) => { const n = rs.filter(q => Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) === 1).length; return n > b.n ? {p, n} : b; }, {p:rs[0], n:-1}).p;
+  mutate([[centre.join('_'), {t:'circle', by:S.uid, at:now()}]]);
+  closeSheet(); celebrateStones(S.uid);
+}
+function celebrateStones(by) {
+  confetti(); syncGlows();
+  modal(`<img alt="" src="${THUMB.circle}"><h2>The stones wake!</h2><p>${by === S.uid ? 'As you touch the last stone' : esc(nm(by)) + ' touched the last stone, and'}, the spirals flare blue and the circle hums a low note you feel more than hear.</p>
+    <p>Someone has been waiting a long time for this. A hooded traveller is walking up the lane…</p><div class="rw" style="justify-content:center;margin:0 0 14px">${ICON.c}+150 ${ICON.j}+30 ${ICON.sp}+8 sparks</div><button class="btn" id="mclose">Who are you?</button>`);
+  $('#mclose').onclick = closeModal; refresh();
+}
+function renderMysteries() {
+  const box = $('#mysteries'), woke = S.discoveries.get('stones');
+  if (woke) { box.innerHTML = `<div class="item"><img alt="" src="${THUMB.circle}"><div><span class="who">The Old Stones · solved</span><q>Woken by ${esc(nm(woke.by))}. The Wanderer has arrived with questions of their own.</q></div><span class="when">${ago(woke.at)}</span></div>`; return; }
+  if (!stonesFound()) { box.innerHTML = `<div class="item" style="grid-template-columns:36px 1fr"><b class="d" style="font-size:22px;text-align:center;color:#c9b285">?</b><div><span class="who">A rumour</span><q>Scouts swap stories of carved stones somewhere deep in the wild forest. Nobody has seen them yet.</q></div></div>`; return; }
+  const lit = ruinTiles().filter(flameBy).length, halves = myHalves();
+  box.innerHTML = `<div class="item" style="grid-template-columns:36px 1fr"><b class="d" style="font-size:22px;text-align:center;color:#1f6fd0">✦</b><div><span class="who">The Old Stones</span><q>${halves.map(h => '“' + RIDDLE[h] + '”').join(' ')}${halves.length === 1 ? ' Your partner holds the rest of the riddle.' : ''}${lit ? ` ${lit} of ${ruinTiles().length} stones have a flame beside them.` : ''} Tap the stones on the map to look closer.</q></div></div>`;
 }
 
 // ---------- the council ----------
@@ -2083,7 +2138,7 @@ function renderTown() {
     <div class="hint" style="margin:0"><b>${LEVELS[li].n}</b>${nx ? ` · ${nx.p - pop} more people to become a ${nx.n}` : ' · the biggest it gets'}</div>
     <div class="bar"><i style="width:${nx ? clamp((pop - LEVELS[li].p) / (nx.p - LEVELS[li].p) * 100, 2, 100) : 100}%"></i></div>
     <p class="hint cost" style="justify-content:flex-start;font-size:14px;margin:6px 0 12px">Town makes ${RES.map(k => `${ICON[k]}${fmt(rate[k])}`).join(' ')} per minute, even while you're away.</p>`;
-  renderEcon(); renderAlmanac();
+  renderEcon(); renderAlmanac(); renderMysteries();
   const ev = [];
   for (const t of S.tiles.values()) if (!netType(t.t) && t.t !== 'lot' && !B[t.t].keep) ev.push([t.at, t.by, `built ${B[t.t].n.toLowerCase()}`]);
   for (const g of S.gifts.values()) { ev.push([g.at, g.by, 'hid a surprise somewhere']); if (g.foundBy) ev.push([g.foundAt, g.foundBy, `found ${g.by === S.uid ? 'your' : nm(g.by) + "'s"} ${B[g.k].n.toLowerCase()}`]); }
@@ -2416,12 +2471,12 @@ function stats() {
   }
   let stars = S.me.stars; for (const [id, p] of S.players) if (id !== S.uid) stars += p.stars;
   const gifts = [...S.gifts.values()], sm = ENG.cur ? ENG.cur.sum : null; cnt.road = (cnt.road || 0) + (cnt.street || 0);
-  return {pop, cnt, bridge, keeps, bld, spec, stars, hidden:gifts.length, found:gifts.filter(g => g.foundBy).length, regions:S.open.size, council:S.decisions.size, watered:sm ? sm.homesWatered : 0, power:sm ? Math.round(sm.pMade) : 0};
+  return {pop, cnt, bridge, keeps, bld, spec, stars, hidden:gifts.length, found:gifts.filter(g => g.foundBy).length, regions:S.open.size, council:S.decisions.size, secrets:RECIPES.filter(r => S.discoveries.has(r.id)).length, bottles:S.finds.size, watered:sm ? sm.homesWatered : 0, power:sm ? Math.round(sm.pMade) : 0};
 }
 function progress(need, st) {
   const [k, v] = need;
   if (k === 'unl') return [S.unlocks.has(v) ? 1 : 0, 1];
-  const have = {pop:st.pop, stars:st.stars, hidden:st.hidden, found:st.found, keeps:st.keeps, bridge:st.bridge, bld:st.bld, spec:st.spec, regions:st.regions, council:st.council, watered:st.watered, power:st.power}[k];
+  const have = {pop:st.pop, stars:st.stars, hidden:st.hidden, found:st.found, keeps:st.keeps, bridge:st.bridge, bld:st.bld, spec:st.spec, regions:st.regions, council:st.council, secrets:st.secrets, bottles:st.bottles, watered:st.watered, power:st.power}[k];
   return [have !== undefined ? have : (st.cnt[k] || 0), v];
 }
 function qStatus(q, st, r) {
@@ -2430,7 +2485,7 @@ function qStatus(q, st, r) {
 }
 function goalsInfo() {
   const st = stats(), {r} = totals(now());
-  const npcsI = NPCS.map(n => { const qi = n.q.findIndex(q => !S.claims.has(q.id)); const q = n.q[qi]; return {n, qi, q, ...(q ? qStatus(q, st, r) : {})}; });
+  const npcsI = NPCS.filter(npcVisible).map(n => { const qi = n.q.findIndex(q => !S.claims.has(q.id)); const q = n.q[qi]; return {n, qi, q, ...(q ? qStatus(q, st, r) : {})}; });
   const miles = MILES.map(m => { const [h, w] = progress([m.k, m.v], st); const claimed = S.claims.has(m.id); return {m, have:Math.min(h, w), want:w, claimed, ready:h >= w && !claimed}; });
   return {st, npcs:npcsI, miles, ready:npcsI.filter(x => x.ready).length + miles.filter(x => x.ready).length};
 }
@@ -2536,7 +2591,7 @@ const npcs = NPCS.map((n, i) => {
   const el = document.createElement('div'); el.className = 'npcb'; el.innerHTML = '<span>!</span>'; el.hidden = true; $('#fx').appendChild(el);
   return {n, i, mesh, el, x:0, z:0, tx:0, tz:0, wait:Math.random() * 2, placed:false, walk:0};
 });
-const HOMES = [[4, 12], [7, 13], [10, 13], [12, 11]];
+const HOMES = [[4, 12], [7, 13], [10, 13], [12, 11], [8, 12]];
 function npcHome(i) {
   let [x, y] = HOMES[i];
   for (let k = 0; k < N && terr(x, y) === 'w'; k++) x = clamp(x + (x < N / 2 ? 1 : -1), 0, N - 1);
@@ -2767,6 +2822,7 @@ function frameBody(t) {
     for (const ch of o.mesh.children) { if (ch.userData.spin && !o.mesh.userData.off) ch.rotation.z -= dt * .9; else if (ch.userData.smoke !== undefined) { ch.userData.smoke = (ch.userData.smoke + dt * .25) % 1; const k = ch.userData.smoke; const bs = ch.userData.base; ch.position.set(bs[0] + k * .2, bs[1] + k * .9, bs[2]); ch.scale.setScalar(.6 + k * 2.2); } }
   }
   for (const o of npcs) {
+    o.mesh.visible = npcVisible(o.n); if (!o.mesh.visible) { o.el.hidden = true; continue; }
     npcStep(o, dt);
     if (S.npcReady.has(o.n.id)) { const [sx, sy, vis] = toScreen(o.x, .62, o.z); o.el.hidden = !vis; o.el.style.transform = `translate(${sx - 13}px,${sy - 26}px)`; } else o.el.hidden = true;
   }
