@@ -60,6 +60,7 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **The council.** You are the town councillors.
   - Mayor Maple tables five charter motions when the town is ready for them: trade, water, power, streets and transit.
   - A majority of active councillors (anyone seen in the last 14 days) passes a motion. Every decision is permanent and unlocks one branch while closing the others.
+  - Villagers bring dilemmas to the council as well: Juniper and Captain Wick clash over a fishing fleet versus a nature reserve, and Pip asks for bright nights versus dark skies. Each choice permanently changes how parts of the town produce.
   - Some options need earlier exploration or decisions: Harbour needs the coast found, buses need paved streets, and trams need a walkable town.
 - **Infrastructure.**
   - Water arrives one of two ways: wells cover buildings within 3 tiles, or a river pump feeds pipes under your roads.
