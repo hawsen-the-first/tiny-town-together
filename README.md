@@ -7,6 +7,7 @@ A mobile-first co-op 3D city builder (three.js r128) for two or more people buil
 - **The Almanac.** Five secret buildings found by arranging the town just so, with cryptic hints.
 - **Seasonal festivals** and **postcards**: a shared goal every season, and framed snapshots of your town to keep.
 - **The Thornwick caravan:** daily trades with a neighbouring village, plus eight curios to collect for a museum.
+- **A town cat** to name and cuddle, **notes** pinned to buildings, and a **getting-started guide** for new players.
 - **Together moments.** Wish lanterns need you both online at night, and your wishes are kept in Memories.
 - **Daily reasons to return.** Each day brings a message in a bottle and a daily duet with a streak.
 - **Seasons** follow the calendar: snow, blossom and autumn leaves.
@@ -107,6 +108,10 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **Notes on buildings.** Tap any building and choose Leave a note to pin a message there.
   - Your partner sees an envelope floating over it, taps to read it, and can send a heart back, which you're told about.
   - Recent notes are listed in the Town tab.
+- **The town cat.** Once your town has 8 residents, a ginger stray adopts it and pads around the houses.
+  - Tap it for a cuddle and a purr. The first cuddle of the day gives +10 joy, and your partner is told.
+  - Name your cat together in the Town tab.
+- **Getting started.** A checklist at the top of the Council tab walks a new player through the basics. You can hide it.
 - **Postcards.** The camera button under the layers button takes a framed snapshot of your town, captioned "Greetings from…" with the date, season and both your names. Save it, or long-press it on a phone.
 - **The Merry Wren.** Once you've found the coast, some bottles carry torn pages from a lost ship's log, three in all, each saying where she lies.
   - With all three, a broken mast shows above the waves and you learn to build a Boathouse.

@@ -300,6 +300,8 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
         <div id="trade"></div>
         <h3>Mysteries</h3>
         <div id="mysteries"></div>
+        <h3>Your cat</h3>
+        <div id="petBox"></div>
         <h3>Notes</h3>
         <div id="notesBox"></div>
         <h3>Memories</h3>
@@ -1643,6 +1645,7 @@ function tapAt(px, py) {
   const [x, y] = tileAt(px, py);
   closeSheet();
   { const bs = bottleSpot(); if (bs && !S.finds.has('b' + dayNo()) && bs[0] === x && bs[1] === y) return openBottle(); }
+  if (PET.mesh.visible) { const [sx, sy, vis] = toScreen(PET.x, .15, PET.z); if (vis && Math.hypot(sx - px, sy - py) < Math.max(22, 300 / cam.dist)) return cuddlePet(); }
   for (const o of npcs) { if (!npcVisible(o.n)) continue; const [sx, sy, vis] = toScreen(o.x, .2, o.z); if (vis && Math.hypot(sx - px, sy - py) < Math.max(22, 340 / cam.dist)) return openNpc(o.n); }
   if (!inGrid(x, y)) { sel.visible = false; return; }
   if (!revealed(x, y)) { sel.visible = false; return exploreSheet(x, y); }
@@ -1849,7 +1852,7 @@ function renderAlmanac() {
 }
 
 // ---------- messages in bottles: one washes up somewhere along the water each day ----------
-const BOTTLE_GIFT = {treasure:{c:60, w:30, s:20}, note:{j:15}, hint:{j:5}, duet:{j:20}, wish:{j:30}, fest:{c:150, j:40}};
+const BOTTLE_GIFT = {treasure:{c:60, w:30, s:20}, note:{j:15}, hint:{j:5}, duet:{j:20}, wish:{j:30}, fest:{c:150, j:40}, pet:{j:10}};
 const NOTES = ['Whoever finds this: you are doing brilliantly. The other one owes you a cup of tea.', 'If you are reading this, look up and smile at whoever you are building this town with.',
   'I buried nothing here. But you did look, and that is half the fun.', 'Roses are red, lanes are cobbled, this town looks lovely, even if it wobbled.',
   'Note to self: one more house. Just one. Okay, two.', 'The best thing about this town is who you are building it with.',
@@ -1901,9 +1904,9 @@ function showBottle(f, mine) {
 }
 function ingestFinds(list) {
   const before = S.finds, m = new Map();
-  for (const [id, d] of list) if ((/^(b|duet|wish)\d+$/.test(id) || /^fest-(winter|spring|summer|autumn)-\d{4}$/.test(id) || /^trade\d+-[0-2]$/.test(id)) && d && ['hint', 'treasure', 'note', 'sparks', 'duet', 'wish', 'fest', 'trade', 'curio', 'page'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, p:clamp(Math.floor(num(d.p)), 1, 3), i:clamp(Math.floor(num(d.i)), 0, 2), mult:d.mult === 1.25 ? 1.25 : 1, cur:Number.isInteger(d.cur) && d.cur >= 0 && d.cur < CURIOS.length ? d.cur : -1, streak:clamp(Math.floor(num(d.streak)), 1, 99), with:String(d.with || ''), wishes:d.wishes && typeof d.wishes === 'object' ? Object.fromEntries(Object.entries(d.wishes).slice(0, 4).map(([k, v]) => [String(k), String(v || '').slice(0, 80)])) : {}});
+  for (const [id, d] of list) if ((/^(b|duet|wish|pet)\d+$/.test(id) || /^fest-(winter|spring|summer|autumn)-\d{4}$/.test(id) || /^trade\d+-[0-2]$/.test(id)) && d && ['hint', 'treasure', 'note', 'sparks', 'duet', 'wish', 'fest', 'trade', 'curio', 'page', 'pet'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, p:clamp(Math.floor(num(d.p)), 1, 3), i:clamp(Math.floor(num(d.i)), 0, 2), mult:d.mult === 1.25 ? 1.25 : 1, cur:Number.isInteger(d.cur) && d.cur >= 0 && d.cur < CURIOS.length ? d.cur : -1, streak:clamp(Math.floor(num(d.streak)), 1, 99), with:String(d.with || ''), wishes:d.wishes && typeof d.wishes === 'object' ? Object.fromEntries(Object.entries(d.wishes).slice(0, 4).map(([k, v]) => [String(k), String(v || '').slice(0, 80)])) : {}});
   S.finds = m; syncWreck();
-  if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) { if (f.kind === 'fest') toast(`${nm(f.by)} opened the festival! Everyone celebrates.`); else if (f.kind === 'trade') toast(`${nm(f.by)} traded with the Thornwick caravan${f.cur >= 0 ? ' and brought back a curio' : ''}`); else if (f.kind !== 'wish') toast(f.kind === 'duet' ? `${nm(f.by)} collected today's duet reward for you both!` : `${nm(f.by)} found today's message in a bottle!`); }
+  if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) { if (f.kind === 'pet') toast(`${nm(f.by)} gave ${petName()} a cuddle`); else if (f.kind === 'fest') toast(`${nm(f.by)} opened the festival! Everyone celebrates.`); else if (f.kind === 'trade') toast(`${nm(f.by)} traded with the Thornwick caravan${f.cur >= 0 ? ' and brought back a curio' : ''}`); else if (f.kind !== 'wish') toast(f.kind === 'duet' ? `${nm(f.by)} collected today's duet reward for you both!` : `${nm(f.by)} found today's message in a bottle!`); }
   syncBottle(); refresh();
 }
 
@@ -2112,6 +2115,44 @@ function renderNotes() {
   $('#notesBox').querySelectorAll('q.nt').forEach(q => { const n = S.notes.get(q.dataset.id); q.textContent = n.by === S.uid || n.read ? '“' + n.text + '”' : 'Find the envelope on the map to read it.'; });
 }
 
+// ---------- the town cat ----------
+const petName = () => S.meta.pet || 'the cat';
+const PET = {mesh:new THREE.Mesh(M().box(.16, .1, .26, '#e8913a', 0, .05, 0).box(.14, .12, .12, '#e8913a', 0, .1, .15).cone(.025, .06, '#d97c27', -.04, .22, .16, {seg:4}).cone(.025, .06, '#d97c27', .04, .22, .16, {seg:4})
+  .ball(.012, '#1f2d3d', -.03, .17, .215).ball(.012, '#1f2d3d', .03, .17, .215).box(.03, .03, .2, '#d97c27', 0, .1, -.2, {rx:-.6}).box(.03, .05, .03, '#f6f0e6', -.05, 0, .1).box(.03, .05, .03, '#f6f0e6', .05, 0, .1).geo(), MAT), x:8, z:8, tx:8, tz:8, wait:0, sit:false};
+PET.mesh.castShadow = true; PET.mesh.visible = false; scene.add(PET.mesh);
+function petStep(t, dt) {
+  const show = S.ready && !!S.petShow; PET.mesh.visible = show; if (!show) return;
+  const dx = PET.tx - PET.x, dz = PET.tz - PET.z, d = Math.hypot(dx, dz);
+  if (d > .02) { const st = Math.min(d, dt * .7); PET.x += dx / d * st; PET.z += dz / d * st; PET.mesh.rotation.y = Math.atan2(dx, dz); PET.mesh.position.y = baseY(Math.floor(PET.x), Math.floor(PET.z)) + Math.abs(Math.sin(t / 90)) * .02; }
+  else if ((PET.wait -= dt) <= 0) { const homes = [...S.tiles].filter(([, x]) => B[x.t] && B[x.t].pop); if (!homes.length) return; const [k] = homes[Math.floor(Math.random() * homes.length)], [hx, hy] = k.split('_').map(Number); PET.tx = hx + .5 + (Math.random() < .5 ? -.55 : .55); PET.tz = hy + .5 + (Math.random() - .5) * .9; PET.wait = 3 + Math.random() * 6; }
+  PET.mesh.position.x = PET.x; PET.mesh.position.z = PET.z;
+}
+function cuddlePet() {
+  for (let i = 0; i < 3; i++) setTimeout(() => float(PET.x - .5, PET.z - .5, ICON.j, 1300, .5), i * 180);
+  try { if (!muted) { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(), l = AC.createOscillator(), lg = AC.createGain(); o.type = 'triangle'; o.frequency.value = 55; l.frequency.value = 22; lg.gain.value = 18; l.connect(lg); lg.connect(o.frequency); g.gain.setValueAtTime(0, AC.currentTime); g.gain.linearRampToValueAtTime(.25, AC.currentTime + .1); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + 1.4); o.connect(g); g.connect(AC.destination); o.start(); l.start(); o.stop(AC.currentTime + 1.5); l.stop(AC.currentTime + 1.5); } } catch (e) {}
+  const id = 'pet' + dayNo();
+  if (!S.finds.has(id) && S.canWrite) { const doc = {by:S.uid, at:now(), kind:'pet'}; S.finds.set(id, doc); write('finds', id, doc).catch(writeFail); toast(`${petName()[0].toUpperCase() + petName().slice(1)} purrs and headbutts your hand. +10 joy for today's first cuddle.`); refresh(); }
+  else toast(`${petName()[0].toUpperCase() + petName().slice(1)} purrs.`);
+}
+function renderPet() {
+  const box = $('#petBox'); if (!box) return;
+  if (totals(now()).pop < 8) { box.innerHTML = '<div class="empty">Folk say a stray cat sometimes adopts a town once it has a few homes.</div>'; return; }
+  const today = S.finds.get('pet' + dayNo());
+  if (!box.querySelector('#petName') || document.activeElement !== box.querySelector('#petName')) box.innerHTML = `<p class="hint">A ginger stray has adopted your town and pads around the houses. Tap them on the map for a cuddle.${today ? ` ${today.by === S.uid ? 'You' : esc(nm(today.by))} gave them today's first cuddle.` : ''}</p><input type="text" id="petName" maxlength="20" placeholder="Give your cat a name">`;
+  const inp = $('#petName'); if (document.activeElement !== inp) inp.value = S.meta.pet || ''; inp.disabled = !S.canWrite;
+  inp.onchange = () => { const v = inp.value.trim().slice(0, 20); S.meta.pet = v; S.store.setMeta({...S.meta}).catch(writeFail); toast(v ? `Your cat is called ${v} now` : 'Your cat is nameless again'); };
+}
+// ---------- getting started: a checklist for new towns ----------
+function renderGuide() {
+  try { if (localStorage.getItem('ttt-guide-' + S.cid) === '1') return ''; } catch (e) {}
+  const has = t => [...S.tiles.values()].some(x => x.t === t), cnt = t => [...S.tiles.values()].filter(x => x.t === t).length;
+  const steps = [['Lay a lane', has('road') || has('street')], ['Build 3 houses beside it', cnt('house') >= 3], ['Add a lumber yard near the houses', has('lumber')], ['Build a lookout', has('lookout')],
+    ['Tap the mist to send a scout', S.exps.size > 0], ['Vote in the council', [...S.votes.values()].some(v => v.by === S.uid) || S.decisions.size > 0], ['Play a round of Market Match', (S.me.runs || 0) > 0], ['Hide a surprise for your partner', [...S.gifts.values()].some(g => g.by === S.uid)]];
+  const done = steps.filter(s => s[1]).length; if (done === steps.length) return '';
+  return `<div class="motion" style="border-color:#c9d8f0;background:#f5f8fd"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b class="d" style="font-size:17px">Getting started · ${done}/${steps.length}</b><button class="btn alt" id="guideX" style="padding:4px 10px;min-height:32px;font-size:13px">Hide</button></div>
+    <div class="list" style="margin:8px 0 0;gap:3px">${steps.map(([t, ok]) => `<div style="font-size:14px;${ok ? 'color:#24a86e;text-decoration:line-through' : ''}">${ok ? '✓' : '○'} ${t}</div>`).join('')}</div></div>`;
+}
+
 // ---------- the daily duet: a small challenge each of you does your half of ----------
 const DUETS = [
   {k:'built', need:5, t:'Each of you builds five things today.'},
@@ -2316,7 +2357,7 @@ function renderCouncil(pop) {
   const desk = MOTIONS.filter(m => !S.decisions.has(m.id) && !motionReady(m, pop)).slice(0, 2);
   const done = MOTIONS.filter(m => S.decisions.has(m.id));
   const av = id => `<i style="background:${colOf(id)}" title="${esc(nm(id))}">${esc((id === S.uid ? 'Y' : nm(id)).slice(0, 1).toUpperCase())}</i>`;
-  return renderDuet() + renderFest() + `<p class="hint">You ${cs.length > 1 ? `and ${cs.length - 1} other councillor${cs.length > 2 ? 's' : ''} ` : ''}sit on the town council. Mayor Maple and the villagers table the big questions; <b>${need} of ${cs.length}</b> votes carry a motion, and <b>every decision is permanent</b>.</p>
+  return renderGuide() + renderDuet() + renderFest() + `<p class="hint">You ${cs.length > 1 ? `and ${cs.length - 1} other councillor${cs.length > 2 ? 's' : ''} ` : ''}sit on the town council. Mayor Maple and the villagers table the big questions; <b>${need} of ${cs.length}</b> votes carry a motion, and <b>every decision is permanent</b>.</p>
     ${open.map(m => { const t = tally(m.id), mine = myVote(m.id); return `<div class="motion"><div class="who"><img alt="" src="${THUMB['npc_' + (m.from || 'maple')]}"><div><b class="d" style="font-size:17px">${esc(m.t)}</b><div class="hint" style="margin:0">${esc(NPCS.find(n => n.id === (m.from || 'maple')).n)}: “${esc(m.say)}”</div></div></div>
       <div class="opts">${m.opts.map(o => { const why = optBlock(o), vs = t[o.id] || []; return `<div class="opt${mine === o.id ? ' mine' : ''}${why ? ' no' : ''}"><div class="row"><b>${esc(o.n)}</b><span class="votes">${vs.map(av).join('')}${vs.length ? ` ${vs.length}/${need}` : ''}</span></div><div class="hint" style="margin:0">${esc(o.d)}</div>
         <div class="row"><span class="unl">${o.unl.map(u => `<img alt="${esc(B[u].n)}" title="${esc(B[u].n)}" src="${THUMB[u]}">`).join('')}</span>${why ? `<span class="hint" style="margin:0">${esc(why)}</span>` : mine === o.id ? '<span class="ok">Your vote</span>' : `<button class="btn${mine ? ' alt' : ''}" data-vote="${m.id}:${o.id}" style="padding:8px 14px;min-height:40px">${mine ? 'Change vote' : 'Vote'}</button>`}</div></div>`; }).join('')}</div></div>`; }).join('')}
@@ -2633,7 +2674,7 @@ function renderTown() {
     <div class="hint" style="margin:0"><b>${LEVELS[li].n}</b>${nx ? ` · ${nx.p - pop} more people to become a ${nx.n}` : ' · the biggest it gets'}</div>
     <div class="bar"><i style="width:${nx ? clamp((pop - LEVELS[li].p) / (nx.p - LEVELS[li].p) * 100, 2, 100) : 100}%"></i></div>
     <p class="hint cost" style="justify-content:flex-start;font-size:14px;margin:6px 0 12px">Town makes ${RES.map(k => `${ICON[k]}${fmt(rate[k])}`).join(' ')} per minute, even while you're away.</p>`;
-  renderEcon(); renderAlmanac(); renderMysteries(); renderMemories(); renderCaravan(); renderNotes();
+  renderEcon(); renderAlmanac(); renderMysteries(); renderMemories(); renderCaravan(); renderNotes(); renderPet();
   const ev = [];
   for (const t of S.tiles.values()) if (!netType(t.t) && t.t !== 'lot' && !B[t.t].keep) ev.push([t.at, t.by, `built ${B[t.t].n.toLowerCase()}`]);
   for (const g of S.gifts.values()) { ev.push([g.at, g.by, 'hid a surprise somewhere']); if (g.foundBy) ev.push([g.foundAt, g.foundBy, `found ${g.by === S.uid ? 'your' : nm(g.by) + "'s"} ${B[g.k].n.toLowerCase()}`]); }
@@ -2641,7 +2682,7 @@ function renderTown() {
   for (const [id, u] of S.unlocks) ev.push([u.at, u.by, `unlocked the ${B[id].n.toLowerCase()} blueprint`]);
   for (const v of S.votes.values()) { const m = MOTIONS.find(x => x.id === v.m), o = m && m.opts.find(x => x.id === v.c); if (o) ev.push([v.at, v.by, `voted for ${o.n.toLowerCase()}`]); }
   for (const [k, e] of S.exps) { ev.push([e.at, e.by, `sent a scout ${compass(...k.split('_').map(Number))}`]); }
-  for (const f of S.finds.values()) ev.push([f.at, f.by, f.kind === 'duet' ? 'completed the daily duet' : f.kind === 'wish' ? `released wish lanterns with ${nm(f.with)}` : f.kind === 'fest' ? 'opened a festival' : f.kind === 'trade' ? 'traded with the Thornwick caravan' : 'opened a message in a bottle']);
+  for (const f of S.finds.values()) ev.push([f.at, f.by, f.kind === 'duet' ? 'completed the daily duet' : f.kind === 'wish' ? `released wish lanterns with ${nm(f.with)}` : f.kind === 'fest' ? 'opened a festival' : f.kind === 'trade' ? 'traded with the Thornwick caravan' : f.kind === 'pet' ? `cuddled ${petName()}` : 'opened a message in a bottle']);
   for (const [id, d] of S.discoveries) { const r = RECIPES.find(x => x.id === id); ev.push([d.at, d.by, r ? `discovered the ${r.n}` : 'woke the old stones']); }
   ev.sort((a, b) => b[0] - a[0]);
   $('#feed').innerHTML = ev.length ? `<div class="list">${ev.slice(0, 12).map(([at, by, txt]) => `<div class="item"><i class="pip" style="background:${colOf(by)}"></i><div><span class="who">${esc(nm(by))}</span> ${esc(txt)}</div><span class="when">${ago(at)}</span></div>`).join('')}</div>` : '<div class="empty">Nothing built yet. The first road is the hardest.</div>';
@@ -2672,6 +2713,7 @@ function tick() {
   }
   if (S.ready && dayNo() !== S.bottleDay) { S.bottleDay = dayNo(); syncBottle(); if (bottleSpot() && !S.finds.has('b' + dayNo())) setTimeout(() => toast('Something glints by the water today…'), 2500); }
   if (S.ready && !S.wishNudged && isNight() && S.room && partnersHere().length && !S.finds.has('wish' + dayNo())) { S.wishNudged = true; setTimeout(() => toast(`You and ${nm(partnersHere()[0])} are both here tonight. Light a wish lantern together?`, 'Light one', lightWish), 3000); }
+  S.petShow = pop >= 8;
   const nb = brokenIds().length, td = $('#townDot'); if (td) { td.hidden = !nb; td.textContent = nb; }
   for (const t of ['bulldoze', ...ORDER]) {
     const el = $('#c-' + t), b = el.parentElement;
@@ -2950,7 +2992,7 @@ async function connect(cid) {
   S.unsubs.push(S.store.watch('discoveries', l => ingestDiscoveries(l), err));
   S.unsubs.push(S.store.watch('finds', l => ingestFinds(l), err));
   S.unsubs.push(S.store.watch('notes', l => ingestNotes(l), err));
-  S.unsubs.push(S.store.watchMeta(m => { S.meta = {name:String((m && m.name) || '').slice(0, 32), v2:num(m && m.v2), v3:num(m && m.v3)}; if (S.meta.v3 && S.meta.v3 !== ENG.v3) { ENG.v3 = S.meta.v3; ENG.groups = []; } $('#cityName').textContent = S.meta.name || 'Our Little Town'; if (S.meta.v2 && S.meta.v2 !== ENG.epoch) { ENG.epoch = S.meta.v2; ENG.groups = []; engineRecompute(); } markReady('meta', false); refresh(); }, err));
+  S.unsubs.push(S.store.watchMeta(m => { S.meta = {name:String((m && m.name) || '').slice(0, 32), v2:num(m && m.v2), v3:num(m && m.v3), pet:String((m && m.pet) || '').slice(0, 20)}; if (S.meta.v3 && S.meta.v3 !== ENG.v3) { ENG.v3 = S.meta.v3; ENG.groups = []; } $('#cityName').textContent = S.meta.name || 'Our Little Town'; if (S.meta.v2 && S.meta.v2 !== ENG.epoch) { ENG.epoch = S.meta.v2; ENG.groups = []; engineRecompute(); } markReady('meta', false); refresh(); }, err));
   try { S.room = link ? link.room : c.db && c.room ? await c.room.join('town-' + cid) : (!c.db ? localRoom(cid, c.uid) : null); } catch (e) { S.room = null; }
   if (S.room) {
     S.unsubs.push(S.room.onPeers(onPeers, () => {}));
@@ -3053,6 +3095,7 @@ function renderGoals(gi) {
 }
 $('#goalsBox').addEventListener('click', e => {
   if (e.target.closest('#duetGo')) return claimDuet();
+  if (e.target.closest('#guideX')) { try { localStorage.setItem('ttt-guide-' + S.cid, '1'); } catch (x) {} return refresh(); }
   if (e.target.closest('#festGo')) return openFestival();
   const v = e.target.closest('[data-vote]'); if (v) { const [m, c] = v.dataset.vote.split(':'); return castVote(m, c); }
   const c = e.target.closest('[data-claim]'); if (c) return claim(c.dataset.claim);
@@ -3352,6 +3395,7 @@ function frameBody(t) {
     pm.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; pm.el.style.opacity = vis ? 1 : 0;
   }
   for (const s of noteGroup.children) s.position.y += Math.sin(t / 500 + s.userData.ph) * .002;
+  petStep(t, dt);
   if (bottleMesh && bottleMesh.visible) { bottleMesh.position.y = baseY(...bottleMesh.userData.at) + .08 + Math.sin(t / 500) * .04; bottleMesh.rotation.y = Math.sin(t / 1300) * .5; TWINKLE.opacity = .45 + .45 * Math.abs(Math.sin(t / 450)); }
   animateNight(t); animateFall(t, dt); if (skyLanterns.length) animateLanterns(t);
   renderer.render(scene, camera);
