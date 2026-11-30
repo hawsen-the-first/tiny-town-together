@@ -115,6 +115,8 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **The Thornwick Cup.** Each week, Thornwick's mayor bets their town can beat yours at something: houses, trees, parks, lanterns, scouts or bottles.
   - Beat their number together before the week ends and claim the cup (+120 coins, +30 joy, +3 sparks).
   - Cups won are kept in Memories.
+- **Fireworks.** Set them off from Who's here for 30 coins. Anyone else online sees the same show, and they're best after dark.
+- **Anniversaries.** Each month on the day your town was founded, you get a card summing up how far you've come, followed by fireworks.
 - **Postcards.** The camera button under the layers button takes a framed snapshot of your town, captioned "Greetings from…" with the date, season and both your names. Save it, or long-press it on a phone.
 - **The Merry Wren.** Once you've found the coast, some bottles carry torn pages from a lost ship's log, three in all, each saying where she lies.
   - With all three, a broken mast shows above the waves and you learn to build a Boathouse.

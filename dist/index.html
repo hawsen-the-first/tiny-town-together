@@ -2196,6 +2196,48 @@ function renderCup() {
     ${s.won ? `<span class="ok">Won by ${esc(s.won.by === S.uid ? 'you' : nm(s.won.by))}</span>` : s.ready ? '<button class="btn" id="cupGo" style="padding:8px 14px;min-height:40px">Claim the cup</button>' : `<span class="rw">${ICON.c}120 ${ICON.j}30 ${ICON.sp}3</span>`}</div></div>`;
 }
 
+// ---------- fireworks: shared with whoever is online ----------
+const bursts = [];
+const FWMAT = c => new THREE.PointsMaterial({color:c, map:glowTex, size:14, sizeAttenuation:false, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false});
+function fireworks(seed) {
+  const r = rng(seed), cols = ['#ff6b4a', '#ffd23f', '#7fe9ff', '#ff9ab8', '#a7f070', '#c8a2ff', '#ffffff'];
+  for (let k = 0; k < 9; k++) setTimeout(() => {
+    const x = cam.tx + (r() - .5) * 6 + 1.5, z = cam.tz + (r() - .5) * 6 + 1.5, y = 2 + r() * 2, n = 70, p = new Float32Array(n * 3), v = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const a = r() * Math.PI * 2, e = Math.acos(2 * r() - 1), sp = 2.2 + r() * 1.2; v[i * 3] = Math.sin(e) * Math.cos(a) * sp; v[i * 3 + 1] = Math.cos(e) * sp; v[i * 3 + 2] = Math.sin(e) * Math.sin(a) * sp; p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const pts = new THREE.Points(g, FWMAT(cols[Math.floor(r() * cols.length)]));
+    scene.add(pts); bursts.push({pts, v, t0:performance.now()}); sound('pop');
+  }, k * 650 + r() * 300);
+}
+function animateBursts(t, dt) {
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const b = bursts[i], k = (t - b.t0) / 2200; if (k >= 1) { scene.remove(b.pts); b.pts.geometry.dispose(); b.pts.material.dispose(); bursts.splice(i, 1); continue; }
+    const a = b.pts.geometry.attributes.position;
+    for (let j = 0; j < a.count; j++) { b.v[j * 3 + 1] -= dt * 2.2; a.array[j * 3] += b.v[j * 3] * dt; a.array[j * 3 + 1] += b.v[j * 3 + 1] * dt; a.array[j * 3 + 2] += b.v[j * 3 + 2] * dt; b.v[j * 3] *= .985; b.v[j * 3 + 2] *= .985; }
+    a.needsUpdate = true; b.pts.material.opacity = 1 - k * k;
+  }
+}
+function launchFireworks() {
+  if (!S.meLoaded || !S.canWrite) return;
+  const {r} = totals(now()); if (r.c < 30) return toast('Fireworks cost 30 coins');
+  S.me.banked.c -= 30; saveMe(); tick();
+  const seed = hashStr(rid()); fireworks(seed); if (S.room) S.room.emit('fw', {seed}).catch(() => {});
+  if (!isNight()) setTimeout(() => toast('Lovely, though they would look even better after dark.'), 1500);
+}
+// ---------- monthly town anniversaries ----------
+function maybeAnniversary() {
+  if (!S.tiles.size) return; const founded = Math.min(...[...S.tiles.values()].map(t => t.at)), f = new Date(founded), d = new Date();
+  const months = (d.getFullYear() - f.getFullYear()) * 12 + d.getMonth() - f.getMonth();
+  if (months < 1 || d.getDate() !== Math.min(f.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())) return;
+  const key = `ttt-anniv-${S.cid}-${d.getFullYear()}-${d.getMonth()}`; try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { return; }
+  if (!$('#modal').hidden) return;
+  const st = stats(), solved = ['stones', 'bell', 'wreck', 'chest'].filter(k => S.discoveries.has(k)).length, wishes = [...S.finds.values()].filter(f => f.kind === 'wish').length, bottles = [...S.finds].filter(([id]) => /^b\d+$/.test(id)).length;
+  const label = months % 12 === 0 ? `${months / 12}-year` : `${months}-month`;
+  modal(`<h2>Happy ${label} anniversary!</h2><p>${esc(S.meta.name || 'Your town')} was founded ${f.toLocaleDateString(undefined, {day:'numeric', month:'long', year:'numeric'})}. Look how far you've come:</p>
+    <ul><li><b>${st.pop}</b> people living in <b>${st.bld}</b> buildings</li><li><b>${S.open.size}</b> regions explored and <b>${S.decisions.size}</b> council decisions made</li><li><b>${solved}</b> mysteries solved and <b>${RECIPES.filter(r => S.discoveries.has(r.id)).length}</b> secrets found</li><li><b>${bottles}</b> bottles opened and <b>${wishes}</b> wishes made together</li></ul>
+    <button class="btn" id="mclose">Here's to the next one</button>`);
+  $('#mclose').onclick = () => { closeModal(); fireworks(hashStr(key)); };
+}
+
 // ---------- the daily duet: a small challenge each of you does your half of ----------
 const DUETS = [
   {k:'built', need:5, t:'Each of you builds five things today.'},
@@ -2390,7 +2432,8 @@ function applyLite() {
   layout();
 }
 // ---------- what's new: a short card after each update ----------
-const WHATS_NEW = {v:'2026-11-cup', items:[
+const WHATS_NEW = {v:'2026-11-fireworks', items:[
+  ['Fireworks', 'set them off from Who\'s here and everyone online sees the show.'], ['Anniversaries', 'every month on the day you founded your town.'],
   ['The Thornwick Cup', 'a weekly challenge against the neighbouring town.'], ['Battery saver', 'in the Town tab settings, for warm phones.'],
   ['The Lost Map', 'a finale that ties the mysteries together. You\'ll need both your spades.'], ['Notes on buildings', 'pin a message for your partner to find.'],
   ['A town cat', 'to name and cuddle once you have a few homes.'], ['Wish lanterns', 'light them together when you\'re both here after dark.'],
@@ -2414,6 +2457,7 @@ function sound(kind) {
     if (kind === 'bell') for (const [f, v] of [[196, 1], [392, .5], [470, .35], [784, .2]]) { tone(f, 0, 4, 'sine', v); tone(f, 2.2, 3.5, 'sine', v * .6); }
     else if (kind === 'stones') { tone(98, 0, 3.5, 'triangle', .8); tone(147, .3, 3.2, 'sine', .5); tone(196, .6, 3, 'sine', .3); }
     else if (kind === 'discover') [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .09, .6, 'triangle', .6));
+    else if (kind === 'pop') { const n = AC.createBufferSource(), buf = AC.createBuffer(1, AC.sampleRate * .4, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); n.buffer = buf; const g = AC.createGain(); g.gain.value = .5; n.connect(g); g.connect(out); n.start(t0); tone(220, 0, .3, 'sine', .4); }
     else if (kind === 'bottle') { tone(880, 0, .12, 'square', .2); [659, 784, 988].forEach((f, i) => tone(f, .12 + i * .08, .5, 'sine', .5)); }
   } catch (e) {}
 }
@@ -2711,9 +2755,10 @@ function renderPeeps() {
   const ids = [S.uid, ...new Set([...S.players.keys(), ...online.keys()])].filter((v, i, a) => v && a.indexOf(v) === i).slice(0, 5);
   $('#peeps').innerHTML = ids.map(id => `<div class="av ${online.has(id) || id === S.uid ? 'on' : ''}" style="background:${colOf(id)}" title="${esc(nm(id))}">${esc((id === S.uid ? (S.me.name || NAMES.get(id)?.name || 'Me') : nm(id)).slice(0, 1).toUpperCase())}</div>`).join('');
   const tp = $('#townPeople');
-  if (tp) tp.innerHTML = ids.map(id => `<span class="item" style="grid-template-columns:auto auto;padding:6px 10px"><i class="pip" style="background:${online.has(id) || id === S.uid ? '#3ddc84' : '#c9c1b1'}"></i><b>${esc(id === S.uid ? 'You' : nm(id))}</b></span>`).join('') + (S.room ? '<button class="btn alt" id="waveBtn">Wave hello</button><button class="btn alt" id="wishBtn">Light a wish lantern</button>' : '');
+  if (tp) tp.innerHTML = ids.map(id => `<span class="item" style="grid-template-columns:auto auto;padding:6px 10px"><i class="pip" style="background:${online.has(id) || id === S.uid ? '#3ddc84' : '#c9c1b1'}"></i><b>${esc(id === S.uid ? 'You' : nm(id))}</b></span>`).join('') + (S.room ? '<button class="btn alt" id="waveBtn">Wave hello</button><button class="btn alt" id="wishBtn">Light a wish lantern</button>' : '') + '<button class="btn alt" id="fwBtn">Fireworks · 30 coins</button>';
   const wb = $('#waveBtn'); if (wb) wb.onclick = wave;
   const wl = $('#wishBtn'); if (wl) wl.onclick = lightWish;
+  const fb = $('#fwBtn'); if (fb) fb.onclick = launchFireworks;
 }
 function refresh() {
   if (refresh.q) return; refresh.q = true;
@@ -2931,7 +2976,7 @@ function onReady() {
   S.meLoaded = true; S.ready = true; setTimeout(checkRecipes, 500); S.lvl = lvlOf(totals(now()).pop);
   S.me.lastSeen = now(); saveMe();
   showBanner(); refresh();
-  setTimeout(maybeWhatsNew, 1500);
+  setTimeout(maybeWhatsNew, 1500); setTimeout(maybeAnniversary, 2500);
   if (S.prevSeen && now() - S.prevSeen > 5 * 60000) welcomeBack(S.prevSeen);
   else if (!S.tiles.size && !mine) modal(`<h2>Welcome to your tiny town</h2><p>Build it together, live. Whatever one of you builds, the other sees right away.</p>
     <ul><li><b>Build</b> roads, homes and workshops. They make coins, wood and stone, even while you're both away.</li><li><b>Hide</b> a surprise with a note for your partner to hunt down.</li><li><b>Find</b> what they hid. The ring gets warmer as you get close.</li></ul>
@@ -3108,6 +3153,7 @@ async function connect(cid) {
   if (S.room) {
     S.unsubs.push(S.room.onPeers(onPeers, () => {}));
     S.unsubs.push(S.room.on('wish', onWish, () => {}));
+    S.unsubs.push(S.room.on('fw', m => { if (m.isMe || !m.data) return; toast(`${nm(m.by)} set off fireworks!`); fireworks(+m.data.seed || 1); }, () => {}));
     S.unsubs.push(S.room.on('wave', m => { if (m.isMe) return; const pm = peerMarks.get(m.peer); toast(`${nm(m.by)} waves hello`); if (pm) float(pm.x, pm.y, ICON.j + ICON.j + ICON.j, 2200, 1.2); else confetti(); }, () => {}));
   }
   resolveNames([c.uid]);
@@ -3510,7 +3556,7 @@ function frameBody(t) {
   for (const s of noteGroup.children) s.position.y += Math.sin(t / 500 + s.userData.ph) * .002;
   petStep(t, dt);
   if (bottleMesh && bottleMesh.visible) { bottleMesh.position.y = baseY(...bottleMesh.userData.at) + .08 + Math.sin(t / 500) * .04; bottleMesh.rotation.y = Math.sin(t / 1300) * .5; TWINKLE.opacity = .45 + .45 * Math.abs(Math.sin(t / 450)); }
-  animateNight(t); animateFall(t, dt); if (skyLanterns.length) animateLanterns(t);
+  animateNight(t); animateFall(t, dt); if (bursts.length) animateBursts(t, dt); if (skyLanterns.length) animateLanterns(t);
   renderer.render(scene, camera);
 }
 

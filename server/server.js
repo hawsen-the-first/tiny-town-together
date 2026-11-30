@@ -44,7 +44,7 @@ const q = {
 
 const COLS = new Set(['tiles', 'players', 'gifts', 'claims', 'unlocks', 'votes', 'decisions', 'expeditions', 'discoveries', 'finds', 'mysteries', 'notes', 'meta']);
 const WRITE_ONCE = new Set(['decisions', 'discoveries', 'finds', 'mysteries']); // first write stands
-const TOPICS = new Set(['wave', 'wish']);
+const TOPICS = new Set(['wave', 'wish', 'fw']);
 const ID_RE = /^[A-Za-z0-9_.~:@+-]{1,64}$/;
 const TOWN_RE = /^[a-z0-9-]{1,24}$/;
 const MAX_DOCS_PER_TOWN = 20000; // tiles plus a few small daily records (bottles, duets, trades…) for years of play
