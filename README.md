@@ -7,6 +7,7 @@ A mobile-first co-op 3D city builder (three.js r128) for two or more people buil
 - **The Almanac.** Five secret buildings found by arranging the town just so, with cryptic hints.
 - **Together moments.** Wish lanterns need you both online at night, and your wishes are kept in Memories.
 - **Daily reasons to return.** Each day brings a message in a bottle and a daily duet with a streak.
+- **Seasons** follow the calendar: snow, blossom and autumn leaves.
 - **Day and night** follow your own clock, with glowing windows, lanterns, stars and fireflies.
 - **Villager dilemmas** at the council: fishing fleet or nature reserve, bright nights or dark skies.
 - **Economy rebalance.** Income is slower, there's more upkeep, and workplaces, utilities and specials wear out and need repairs, so coins keep mattering.
@@ -93,6 +94,10 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **The Sunken Bell.** In towns with a marsh lake, marsh folk whisper about a bell under the water. The riddle is split between partners again: where the bell lies, and that it rings only at first light for whoever stands on a bridge above it.
   - Build a lane across the lake near the bell and listen between 5 and 8am on your own clock.
   - Ringing it unlocks the Bell Tower.
+- **Seasons.** These follow the real calendar, and you can switch to the southern hemisphere in the Town tab.
+  - Winter brings snow-covered ground, snow-capped pines and falling snow.
+  - Spring brings blossom trees and drifting petals.
+  - Autumn brings golden grass, orange and red trees, and falling leaves.
 - **Sound effects.** Soft synthesised chimes play for discoveries, bottles, the waking stones and the bell. You can switch them off in the Town tab.
 - **The daily duet.** A small challenge every day that each of you does your own half of: build five things, win a Market Match round, hide or find a surprise, send a scout, or repair something.
   - When you've both done your part, either of you collects the reward for the town.
