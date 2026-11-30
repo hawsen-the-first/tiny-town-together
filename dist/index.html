@@ -823,7 +823,7 @@ let meT = 0;
 function saveMe() {
   if (!S.meLoaded || !S.canWrite) return;
   clearTimeout(meT);
-  meT = setTimeout(() => write('players', S.uid, {banked:S.me.banked, lastSeen:S.me.lastSeen, joined:S.me.joined, sparks:S.me.sparks, stars:S.me.stars, best:S.me.best, tk:S.me.tk, tkAt:S.me.tkAt, runs:S.me.runs, ...(S.mode === 'server' ? {name:S.me.name || ''} : {})}).catch(writeFail), 300);
+  meT = setTimeout(() => write('players', S.uid, {banked:S.me.banked, lastSeen:S.me.lastSeen, joined:S.me.joined, sparks:S.me.sparks, stars:S.me.stars, best:S.me.best, tk:S.me.tk, tkAt:S.me.tkAt, runs:S.me.runs, ...(S.me.merged ? {merged:S.me.merged} : {}), ...(S.mode === 'server' ? {name:S.me.name || ''} : {})}).catch(writeFail), 300);
 }
 
 // ---------- three.js scene ----------
@@ -1965,8 +1965,11 @@ function ingestTiles(list) {
 const num = v => Number.isFinite(+v) ? +v : 0;
 function ingestPlayers(list) {
   const m = new Map();
-  for (const [id, d] of list) { const b = (d && d.banked) || {}; m.set(id, {banked:{c:num(b.c), w:num(b.w), s:num(b.s), j:num(b.j)}, lastSeen:num(d && d.lastSeen), joined:num(d && d.joined), sparks:Math.max(0, num(d && d.sparks)), stars:Math.max(0, num(d && d.stars)), best:num(d && d.best), tk:d && d.tk !== undefined ? clamp(Math.floor(num(d.tk)), 0, TK_MAX) : TK_MAX, tkAt:num(d && d.tkAt), runs:num(d && d.runs), name:String((d && d.name) || '').slice(0, 20)}); }
-  S.players = m; refresh(); resolveNames([...m.keys()]);
+  for (const [id, d] of list) { const b = (d && d.banked) || {}; m.set(id, {banked:{c:num(b.c), w:num(b.w), s:num(b.s), j:num(b.j)}, lastSeen:num(d && d.lastSeen), joined:num(d && d.joined), sparks:Math.max(0, num(d && d.sparks)), stars:Math.max(0, num(d && d.stars)), best:num(d && d.best), tk:d && d.tk !== undefined ? clamp(Math.floor(num(d.tk)), 0, TK_MAX) : TK_MAX, tkAt:num(d && d.tkAt), runs:num(d && d.runs), merged:num(d && d.merged), name:String((d && d.name) || '').slice(0, 20)}); }
+  S.players = m;
+  const mine = m.get(S.uid);
+  if (S.meLoaded && mine && mine.merged && mine.merged !== S.me.merged) { Object.assign(S.me, {banked:{...mine.banked}, sparks:mine.sparks, stars:mine.stars, best:mine.best, runs:mine.runs, merged:mine.merged}); toast('Progress from your other device has been merged in'); }
+  refresh(); resolveNames([...m.keys()]);
 }
 function ingestGifts(list) {
   const m = new Map();
@@ -2014,7 +2017,7 @@ function markReady(kind, fromCache) {
 function onReady() {
   clearTimeout(readyT); S.slow = false;
   const mine = S.players.get(S.uid);
-  if (mine) { S.me.banked = {...mine.banked}; S.prevSeen = mine.lastSeen; S.me.joined = mine.joined || now(); Object.assign(S.me, {sparks:mine.sparks, stars:mine.stars, best:mine.best, tk:mine.tk, tkAt:mine.tkAt, runs:mine.runs}); }
+  if (mine) { S.me.banked = {...mine.banked}; S.prevSeen = mine.lastSeen; S.me.joined = mine.joined || now(); Object.assign(S.me, {sparks:mine.sparks, stars:mine.stars, best:mine.best, tk:mine.tk, tkAt:mine.tkAt, runs:mine.runs, merged:mine.merged}); }
   else S.me.joined = now();
   if (!S.meta.v2 && S.canWrite) { S.meta.v2 = S.tiles.size ? now() : 1; S.store.setMeta({...S.meta}).catch(() => {}); }
   ENG.epoch = S.meta.v2 || 1; engineRecompute(); updateOpen(true);
@@ -2114,6 +2117,7 @@ function serverLink(cid, uid) {
       else if (m.t === 'ack') { const p = pend.get(m.rid); if (p) { pend.delete(m.rid); m.ok ? p.res() : p.rej({code:m.code || 'unavailable'}); } }
       else if (m.t === 'peers') { peers = m.peers.map(p => ({...p, isMe:p.peer === me})); peerH.forEach(f => f({peers})); }
       else if (m.t === 'ev') (evH[m.topic] || []).forEach(f => f({...m, isMe:m.peer === me}));
+      else if (m.t === 'retired') { closed = true; try { if (m.uid && m.name) { localStorage.setItem('ttt-uid', m.uid); localStorage.setItem('ttt-name', m.name); } else localStorage.removeItem('ttt-uid'); } catch (x) {} location.reload(); }
     };
     ws.onclose = () => {
       const was = open; open = false; if (closed) return;

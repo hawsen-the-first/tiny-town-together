@@ -18,6 +18,14 @@ Then open `http://<homelab-ip>:8080`. Everyone on that address builds the same t
   - Renaming in the Town tab can't take a name someone else already has.
   - The server keeps the name book in its database (the `users` table). Anyone who can reach the server, and knows the key if you set one, can play as any name, so use it with people you trust. Use `#t-<code>` town codes for separate towns.
 
+- **Cleaning up duplicate players.** Set `ADMIN_KEY` (in `.env` next to `compose.yaml`) to turn on admin commands. Merging a duplicate into the real player adds their ledgers together, so every town's balance stays the same. It moves their votes and re-credits their buildings, gifts and scouts. Any device still using the old identity switches to the surviving player the next time it connects.
+  ```bash
+  curl -s "http://localhost:8080/api/admin/players?admin=$ADMIN_KEY"                   # everyone, with towns and last seen
+  curl -s -X POST "http://localhost:8080/api/admin/dedupe?admin=$ADMIN_KEY"            # preview merging same-name players
+  curl -s -X POST "http://localhost:8080/api/admin/dedupe?admin=$ADMIN_KEY&apply=1"    # do it
+  curl -s -X POST "http://localhost:8080/api/admin/merge?admin=$ADMIN_KEY&from=UID&into=UID"  # merge any two, e.g. "Reub" into "Reuben"
+  ```
+  Dedupe groups players by name, ignoring capitals and spaces. It keeps whoever registered that name, or else whoever was seen most recently.
 - **Access key (optional):** run `ACCESS_KEY=something docker compose up -d`, or put `ACCESS_KEY=...` in a `.env` file next to `compose.yaml`. Each device asks for the key once.
 - **HTTPS for installing the app:** browsers only allow "Install app" and offline play over HTTPS (plain http works for playing). Put it behind your reverse proxy, which handles WebSockets automatically. For example, with Caddy:
   ```

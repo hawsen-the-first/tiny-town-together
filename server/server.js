@@ -13,13 +13,15 @@ const PORT = Number(process.env.PORT) || 8080;
 const DATA_DIR = process.env.DATA_DIR || path.join(import.meta.dirname, 'data');
 const PUBLIC_DIR = process.env.PUBLIC_DIR || path.join(import.meta.dirname, 'public');
 const ACCESS_KEY = process.env.ACCESS_KEY || '';
+const ADMIN_KEY = process.env.ADMIN_KEY || ''; // enables /api/admin/* (players list, merge, dedupe)
 const MAX_DOC = 64 * 1024;
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const db = new DatabaseSync(path.join(DATA_DIR, 'town.db'));
 db.exec(`PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS docs (town TEXT NOT NULL, col TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (town, col, id));
-  CREATE TABLE IF NOT EXISTS users (namekey TEXT PRIMARY KEY, name TEXT NOT NULL, uid TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, seen INTEGER NOT NULL);`);
+  CREATE TABLE IF NOT EXISTS users (namekey TEXT PRIMARY KEY, name TEXT NOT NULL, uid TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, seen INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS retired (uid TEXT PRIMARY KEY, into_uid TEXT NOT NULL, at INTEGER NOT NULL);`);
 const q = {
   all: db.prepare('SELECT col, id, data FROM docs WHERE town = ?'),
   get: db.prepare('SELECT data FROM docs WHERE town = ? AND col = ? AND id = ?'),
@@ -31,7 +33,12 @@ const q = {
   userAdd: db.prepare('INSERT INTO users (namekey, name, uid, created, seen) VALUES (?, ?, ?, ?, ?)'),
   userDropUid: db.prepare('DELETE FROM users WHERE uid = ?'),
   userSeen: db.prepare('UPDATE users SET seen = ?, name = ? WHERE namekey = ?'),
-  orphanDocs: db.prepare("SELECT town, col, id FROM docs WHERE (col = 'players' AND id = ?) OR (col = 'votes' AND id LIKE ?)"),
+  allPlayers: db.prepare("SELECT town, id, data FROM docs WHERE col = 'players'"),
+  byUser: db.prepare("SELECT town, col, id, data FROM docs WHERE col IN ('tiles','gifts','claims','unlocks','expeditions','decisions') AND (data LIKE ? )"),
+  votesOf: db.prepare("SELECT town, id, data FROM docs WHERE col = 'votes' AND id LIKE ?"),
+  allUsers: db.prepare('SELECT * FROM users'),
+  retire: db.prepare('INSERT INTO retired (uid, into_uid, at) VALUES (?, ?, ?) ON CONFLICT (uid) DO UPDATE SET into_uid = excluded.into_uid, at = excluded.at'),
+  retiredOf: db.prepare('SELECT into_uid FROM retired WHERE uid = ?'),
   towns: db.prepare('SELECT town, COUNT(*) AS docs, MAX(updated) AS updated FROM docs GROUP BY town'),
 };
 
@@ -56,12 +63,72 @@ function login({ name, uid, takeover }) {
   if (row.uid === uid) { q.userSeen.run(t, nm, k); return { ok: true, uid, name: nm }; }
   if (!takeover) return { ok: false, taken: true, name: row.name };
   q.userSeen.run(t, row.name, k);
-  // the identity this device leaves behind: if it never had a name, clear its council seat and votes
-  if (uid !== row.uid && !q.userByUid.get(uid)) {
-    for (const d of q.orphanDocs.all(uid, '%~' + uid)) { q.del.run(d.town, d.col, d.id); broadcast(d.town, { t: 'del', col: d.col, id: d.id }); }
-  }
+  // the identity this device leaves behind: if it never had a name of its own, fold it into this player
+  if (uid !== row.uid && !q.userByUid.get(uid)) mergePlayers(uid, row.uid);
   return { ok: true, uid: row.uid, name: row.name, tookOver: true };
 }
+
+// Merge one player into another everywhere: ledgers are added together (so every town's shared balance is
+// unchanged), votes move across, buildings/gifts/scouts are re-credited, and the old id is retired so a
+// device still holding it is sent back to the name prompt.
+function mergePlayers(from, into) {
+  if (!ID_RE.test(from) || !ID_RE.test(into) || from === into) return { ok: false, error: 'bad ids' };
+  const t = Date.now(), towns = new Set(), report = { from, into, towns: [], moved: 0 };
+  const put = (town, col, id, data) => { q.put.run(town, col, id, JSON.stringify(data), t); broadcast(town, { t: 'put', col, id, data }); towns.add(town); };
+  const del = (town, col, id) => { q.del.run(town, col, id); broadcast(town, { t: 'del', col, id }); towns.add(town); };
+  const num = v => Number.isFinite(+v) ? +v : 0;
+  db.exec('BEGIN');
+  try {
+    for (const r of q.allPlayers.all()) {
+      if (r.id !== from) continue;
+      const a = JSON.parse(r.data), ex = q.get.get(r.town, 'players', into), b = ex ? JSON.parse(ex.data) : {};
+      const ba = a.banked || {}, bb = b.banked || {};
+      const m = { ...a, ...b, banked: { c: num(ba.c) + num(bb.c), w: num(ba.w) + num(bb.w), s: num(ba.s) + num(bb.s), j: num(ba.j) + num(bb.j) },
+        sparks: num(a.sparks) + num(b.sparks), stars: num(a.stars) + num(b.stars), runs: num(a.runs) + num(b.runs), best: Math.max(num(a.best), num(b.best)),
+        lastSeen: Math.max(num(a.lastSeen), num(b.lastSeen)), joined: Math.min(num(a.joined) || t, num(b.joined) || t), merged: t };
+      const u = q.userByUid.get(into); if (u) m.name = u.name;
+      put(r.town, 'players', into, m); del(r.town, 'players', from); report.towns.push(r.town);
+    }
+    for (const r of q.votesOf.all('%~' + from)) {
+      const v = JSON.parse(r.data), nid = v.m + '~' + into;
+      if (!q.get.get(r.town, 'votes', nid)) put(r.town, 'votes', nid, { ...v, by: into });
+      del(r.town, 'votes', r.id);
+    }
+    for (const r of q.byUser.all('%' + from + '%')) {
+      const d = JSON.parse(r.data); let ch = false;
+      for (const f of ['by', 'foundBy']) if (d[f] === from) { d[f] = into; ch = true; }
+      if (ch) { put(r.town, r.col, r.id, d); report.moved++; }
+    }
+    q.userDropUid.run(from); q.retire.run(from, into, t);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); return { ok: false, error: String(e.message || e) }; }
+  const msg = JSON.stringify(retiredMsg(from));
+  for (const set of towns_.values()) for (const c of set) if (c.uid === from) { c.ws.send(msg); c.ws.close(); }
+  return { ok: true, ...report };
+}
+// Everyone who has ever played, per town, with the name they go by.
+function listPlayers() {
+  const names = new Map(q.allUsers.all().map(u => [u.uid, u.name])), out = new Map();
+  for (const r of q.allPlayers.all()) {
+    const d = JSON.parse(r.data), p = out.get(r.id) || { uid: r.id, registered: names.get(r.id) || null, name: d.name || names.get(r.id) || '', towns: [], lastSeen: 0 };
+    p.towns.push(r.town); p.lastSeen = Math.max(p.lastSeen, Number(d.lastSeen) || 0); if (!p.name && d.name) p.name = d.name; out.set(r.id, p);
+  }
+  for (const [uid, name] of names) if (!out.has(uid)) out.set(uid, { uid, registered: name, name, towns: [], lastSeen: 0 });
+  return [...out.values()].sort((a, b) => nameKey(a.name).localeCompare(nameKey(b.name)) || b.lastSeen - a.lastSeen);
+}
+// Group players by name (ignoring case and spaces); keep the registered one, or else the most recently seen.
+function dedupePlan() {
+  const groups = new Map();
+  for (const p of listPlayers()) { const k = nameKey(p.name); if (!k) continue; (groups.get(k) || groups.set(k, []).get(k)).push(p); }
+  const plan = [];
+  for (const [k, ps] of groups) if (ps.length > 1) {
+    const keep = ps.find(p => p.registered && nameKey(p.registered) === k) || ps.slice().sort((a, b) => b.lastSeen - a.lastSeen)[0];
+    for (const p of ps) if (p !== keep) plan.push({ name: p.name, from: p.uid, into: keep.uid, intoName: keep.name, fromLastSeen: new Date(p.lastSeen || 0).toISOString() });
+  }
+  return plan;
+}
+function retiredMsg(uid) { const r = q.retiredOf.get(uid), u = r && q.userByUid.get(r.into_uid); return { t: 'retired', uid: r ? r.into_uid : '', name: u ? u.name : '' }; }
+const adminOk = k => { if (!ADMIN_KEY) return false; const a = Buffer.from(String(k || '')), b = Buffer.from(ADMIN_KEY); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 function readJson(req, max = 2048) {
   return new Promise((res, rej) => { let b = ''; req.on('data', c => { b += c; if (b.length > max) { rej(new Error('too big')); req.destroy(); } }); req.on('end', () => { try { res(JSON.parse(b || '{}')); } catch (e) { rej(e); } }); req.on('error', rej); });
 }
@@ -108,6 +175,20 @@ const server = http.createServer((req, res) => {
     res.writeHead(ok ? 200 : 401, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ ok, keyRequired: !!ACCESS_KEY }));
     return;
   }
+  if (url.pathname.startsWith('/api/admin/')) {
+    const send = (code, body) => res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body, null, 1));
+    if (!ADMIN_KEY) return send(404, { ok: false, error: 'Set ADMIN_KEY on the server to use admin commands' });
+    if (!adminOk(url.searchParams.get('admin') || req.headers['x-admin-key'])) return send(401, { ok: false });
+    const op = url.pathname.slice('/api/admin/'.length);
+    if (op === 'players' && req.method === 'GET') return send(200, { players: listPlayers() });
+    if (op === 'dedupe' && req.method === 'POST') {
+      const plan = dedupePlan();
+      if (url.searchParams.get('apply') !== '1') return send(200, { preview: true, plan, hint: 'Add &apply=1 to merge these.' });
+      return send(200, { applied: plan.map(p => mergePlayers(p.from, p.into)) });
+    }
+    if (op === 'merge' && req.method === 'POST') return send(200, mergePlayers(url.searchParams.get('from') || '', url.searchParams.get('into') || ''));
+    return send(404, { ok: false, error: 'Unknown admin command' });
+  }
   if (url.pathname === '/api/export') {
     // Backup: GET /api/export?town=home&key=... returns every document in that town as JSON.
     const town = url.searchParams.get('town') || 'home';
@@ -123,6 +204,7 @@ const server = http.createServer((req, res) => {
 
 // ---------- realtime sync ----------
 const towns = new Map(); // town -> Set<conn>
+const towns_ = towns;
 const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_DOC + 1024 });
 
 server.on('upgrade', (req, socket, head) => {
@@ -141,6 +223,7 @@ function broadcast(town, msg, except) {
 }
 
 function onConnection(ws, town, uid) {
+  if (q.retiredOf.get(uid)) { ws.send(JSON.stringify(retiredMsg(uid))); ws.close(); return; }
   const conn = { ws, town, uid, peer: crypto.randomUUID().slice(0, 12), presence: {}, alive: true, tokens: 40, last: Date.now() };
   if (!towns.has(town)) towns.set(town, new Set());
   towns.get(town).add(conn);

@@ -9,6 +9,8 @@ services:
     environment:
       # Optional: require a key to join (players are asked once per device).
       ACCESS_KEY: ${ACCESS_KEY:-}
+      # Optional: enables admin commands (list players, merge duplicates). Keep it secret.
+      ADMIN_KEY: ${ADMIN_KEY:-}
     volumes:
       - town-data:/data
 
