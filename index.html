@@ -363,6 +363,7 @@ const B = {
   watermill:{n:'Watermill', cost:{c:60,w:40}, rate:{}, pSup:6, near:'water', cat:'util', road:1, dec:['power','wind']},
   coalplant:{n:'Coal plant', cost:{c:120,s:80}, rate:{}, pSup:30, up:{c:2,w:6}, pollute:3, cat:'util', road:1, dec:['power','coal']},
   park:     {n:'Park', cost:{c:15,w:5}, rate:{j:2}, cat:'fun'},
+  lantern:  {n:'Lantern', cost:{c:6,w:2}, rate:{j:.2}, cat:'fun'},
   tree:     {n:'Tree', cost:{c:2}, rate:{w:.3}, cat:'fun'},
   fountain: {n:'Fountain', cost:{c:60,s:40}, rate:{j:5}, wNeed:2, lv:2, cat:'fun'},
   tower:    {n:'Clock tower', cost:{c:200,w:80,s:120}, rate:{c:20,j:10}, pop:6, pNeed:1, lv:3, cat:'fun', road:1},
@@ -380,7 +381,7 @@ const B = {
   k_snowman:{n:'Snowman', cost:{}, rate:{j:1}, keep:1},
 };
 const SPECIALS = ['windmill','bakery','lighthouse','ferris','castle'];
-const ORDER = ['road','street','lookout','busstop','tramstop','rail','station','house','apartment','lumber','quarry','shop','workshop','docks','mine','orchard','well','pump','watertower','turbine','watermill','coalplant','park','tree','fountain','tower', ...SPECIALS];
+const ORDER = ['road','street','lookout','busstop','tramstop','rail','station','house','apartment','lumber','quarry','shop','workshop','docks','mine','orchard','well','pump','watertower','turbine','watermill','coalplant','park','tree','lantern','fountain','tower', ...SPECIALS];
 const CATS = [['move','Getting around'],['home','Homes'],['work','Work'],['util','Utilities'],['fun','Parks & civic'],['special','Special']];
 const MOTIONS = [
   {id:'trade', short:'what the town is known for', t:'What will our town be known for?', say:'Councillors, our scouts have seen what lies beyond the mist. It is time to choose what this town will be known for.', req:{pop:12, regions:1}, opts:[
@@ -1025,6 +1026,7 @@ Object.assign(BUILD, {
   },
 });
 Object.assign(BUILD, {
+  lantern() { return M().box(.16, .03, .16, '#cfd3da', 0, 0, 0).cyl(.018, .025, .5, '#2f3a4a', 0, 0, 0, {seg:6}).box(.11, .13, .11, '#ffe48a', 0, .5, 0).cone(.1, .08, '#2f3a4a', 0, .63, 0, {seg:4, ry:Math.PI / 4}).geo(); },
   lookout() {
     const m = M(); for (const [x, z] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) m.box(.05, .9, .05, '#8a5a3c', x, 0, z);
     return m.box(.5, .05, .5, '#a8693a', 0, .9, 0).box(.5, .12, .03, '#a8693a', 0, .95, .24).box(.5, .12, .03, '#a8693a', 0, .95, -.24).box(.03, .12, .5, '#a8693a', .24, .95, 0).box(.03, .12, .5, '#a8693a', -.24, .95, 0)
@@ -1215,7 +1217,7 @@ function syncTiles() {
     fresh.delete(id); objs.set(id, rec);
   }
   for (const k of dirty) buildDecor(...k.split('_').map(Number));
-  syncGiftMarks(); syncVehicles(); if (OV.mode) buildOverlay();
+  syncGiftMarks(); syncVehicles(); syncGlows(); if (OV.mode) buildOverlay();
 }
 function syncGiftMarks() {
   const want = new Set();
@@ -1299,6 +1301,63 @@ function buildOverlay() {
     traffic:`Traffic · ${sum.street.tiles.length ? 'busiest streets at ' + Math.round(Math.max(...sum.cong.map((c, k) => (sum.carFlow[k] || 0) / (sum.street.tiles[k].length * 5))) * 100) + '% of capacity' : 'no paved streets yet'}. Purple shows stop coverage.`}[OV.mode];
   lg.hidden = false;
 }
+
+// ---------- day and night: the sky follows each player's own clock ----------
+const SKY = [[0, '#0a1330', '#1b2850', .04, .26, '#8fa8ff'], [5, '#1b2850', '#d9967a', .12, .34, '#ffb38a'], [7, '#6fc0f4', '#ffe6c2', .74, .7, '#fff1d6'],
+  [12, '#6fc0f4', '#d9f1ff', .84, .8, '#fff8ea'], [17, '#5fb2ea', '#ffe0b0', .74, .72, '#ffe2b8'], [19.5, '#3b4f8f', '#ff9f7a', .32, .5, '#ff9f7a'], [21, '#0f1838', '#25345e', .05, .28, '#8fa8ff'], [24, '#0a1330', '#1b2850', .04, .26, '#8fa8ff']];
+const hourNow = () => S.hourOverride != null ? S.hourOverride : (d => d.getHours() + d.getMinutes() / 60)(new Date());
+const isNight = () => { const h = hourNow(); return h >= 20.5 || h < 5.5; };
+let nightK = 0, wasNight = null;
+const cA = new THREE.Color(), cB = new THREE.Color();
+function updateSky() {
+  const h = hourNow(); let i = 0; while (i < SKY.length - 2 && SKY[i + 1][0] <= h) i++;
+  const [h0, t0, b0, s0, m0, c0] = SKY[i], [h1, t1, b1, s1, m1, c1] = SKY[i + 1], k = clamp((h - h0) / (h1 - h0), 0, 1);
+  const top = cA.set(t0).lerp(cB.set(t1), k).getStyle(), bot = cA.set(b0).lerp(cB.set(b1), k).getStyle();
+  document.body.style.background = `linear-gradient(${top},${bot} 75%)`;
+  sun.intensity = s0 + (s1 - s0) * k; hemi.intensity = m0 + (m1 - m0) * k; sun.color.set(c0).lerp(cB.set(c1), k);
+  nightK = clamp((.5 - sun.intensity) / .42, 0, 1);
+  if (ocean) ocean.material.color.set('#3f9fd8').lerp(cB.set('#12305a'), nightK);
+  GLOWMAT.opacity = nightK; CYANMAT.opacity = Math.max(nightK, .25); STARS.material.opacity = nightK; FLIES.material.opacity = nightK * .9;
+  const night = isNight();
+  if (wasNight === false && night && S.ready) toast('Night falls over town. Some things only show themselves after dark…');
+  wasNight = night;
+}
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,244,200,1)'); r.addColorStop(.25, 'rgba(255,205,120,.7)'); r.addColorStop(1, 'rgba(255,170,70,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const GLOWMAT = new THREE.SpriteMaterial({map:glowTex, blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, opacity:0});
+const CYANMAT = new THREE.SpriteMaterial({map:glowTex, color:'#7fe9ff', blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, opacity:.25});
+const glowGroup = new THREE.Group(); scene.add(glowGroup);
+const STARS = (() => { const n = 500, p = new Float32Array(n * 3), r = rng(7); for (let i = 0; i < n; i++) { const a = r() * Math.PI * 2, e = .15 + r() * 1.3, d = 160; p[i * 3] = 8 + Math.cos(a) * Math.cos(e) * d; p[i * 3 + 1] = Math.sin(e) * d; p[i * 3 + 2] = 8 + Math.sin(a) * Math.cos(e) * d; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const s = new THREE.Points(g, new THREE.PointsMaterial({color:'#ffffff', size:1.6, sizeAttenuation:false, transparent:true, opacity:0, depthWrite:false})); scene.add(s); return s; })();
+const FLIES = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({color:'#e8ff8a', size:3, sizeAttenuation:false, transparent:true, opacity:0, depthWrite:false})); scene.add(FLIES);
+let flyBase = new Float32Array(0);
+function syncGlows() {
+  glowGroup.clear();
+  const add = (x, y, z, s, mat) => { const sp = new THREE.Sprite(mat || GLOWMAT); sp.position.set(x, y, z); sp.scale.setScalar(s); sp.userData.ph = Math.random() * 6; glowGroup.add(sp); };
+  const flies = [];
+  for (const [id, t] of S.tiles) {
+    const d = B[t.t]; if (!d || t.off) continue; const [x, y] = id.split('_').map(Number), by = baseY(x, y), o = objs.get(id);
+    if (t.t === 'lantern' || t.t === 'k_lamp') add(x + .5 + (t.t === 'k_lamp' ? -.16 : 0), by + (t.t === 'lantern' ? .56 : .76), y + .5, 1.1);
+    else if (t.t === 'street' && (x + y) % 2 === 0) add(x + .5 + .4, by + .45, y + .5 + .4, .7);
+    else if (t.t === 'lighthouse') add(x + .5, by + 1.05, y + .5, 2.4);
+    else if (d.pop || d.jobs || t.t === 'tower' || t.t === 'station') {
+      const h = o ? o.mesh.geometry.boundingBox.max.y : .5, r = o ? o.mesh.rotation.y : 0, fx = Math.sin(r) * .36, fz = Math.cos(r) * .36;
+      const floors = t.t === 'apartment' ? [.35, .62, .9, 1.17] : [Math.min(.24, h * .4)];
+      for (const fy of floors) add(x + .5 + fx, by + fy, y + .5 + fz, t.t === 'apartment' ? .42 : .5);
+    }
+    if (t.t === 'park' || t.t === 'orchard' || t.t === 'k_flowers') for (let i = 0; i < 4; i++) flies.push(x + .2 + Math.random() * .6, by + .25 + Math.random() * .4, y + .2 + Math.random() * .6);
+  }
+  for (const [k] of WT) if (WT.get(k) === 'x' && revealed(...k.split('_').map(Number)) && !S.tiles.has(k)) { const [x, y] = k.split('_').map(Number); add(x + .5, .5, y + .5, 1.3, CYANMAT); }
+  flyBase = new Float32Array(flies); FLIES.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(flies), 3));
+}
+function animateNight(t) {
+  if (nightK <= 0.01) return;
+  for (const s of glowGroup.children) s.material === CYANMAT ? s.scale.setScalar(1.1 + Math.sin(t / 700 + s.userData.ph) * .35) : null;
+  const a = FLIES.geometry.attributes.position; if (!a) return;
+  for (let i = 0; i < a.count; i++) { a.array[i * 3] = flyBase[i * 3] + Math.sin(t / 900 + i) * .15; a.array[i * 3 + 1] = flyBase[i * 3 + 1] + Math.sin(t / 600 + i * 2) * .08; a.array[i * 3 + 2] = flyBase[i * 3 + 2] + Math.cos(t / 1100 + i) * .15; }
+  a.needsUpdate = true;
+}
+setInterval(updateSky, 20000);
 
 // ---------- camera & input ----------
 const cam = {tx:N/2, tz:N/2, dist:24, az:Math.PI/4, pol:.92};
@@ -2578,6 +2637,7 @@ function frameBody(t) {
     const [sx, sy, vis] = toScreen(pm.x + .5, .5, pm.y + .5);
     pm.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; pm.el.style.opacity = vis ? 1 : 0;
   }
+  animateNight(t);
   renderer.render(scene, camera);
 }
 
@@ -2587,7 +2647,7 @@ new ResizeObserver(layout).observe($('#dockIn'));
 const start = d => {
   if (d && d.cam) Object.assign(cam, d.cam);
   else cam.dist = innerWidth / innerHeight < .8 ? 25 : 21;
-  layout(); updCam(); requestAnimationFrame(frame);
+  layout(); updCam(); updateSky(); requestAnimationFrame(frame);
   if (d && d.tab && d.tab !== 'build') setTab(d.tab);
   connect(cidFromHash());
 };
