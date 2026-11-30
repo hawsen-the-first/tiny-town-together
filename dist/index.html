@@ -294,6 +294,8 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
         <div class="rowb" id="townPeople"></div>
         <h3>How the town runs</h3>
         <div id="econ"></div>
+        <h3>Caravan from Thornwick</h3>
+        <div id="caravan"></div>
         <h3>Market</h3>
         <div id="trade"></div>
         <h3>Mysteries</h3>
@@ -399,6 +401,7 @@ const B = {
   nightmarket:{n:'Night Market', cost:{c:60,w:40}, rate:{c:12,j:2}, jobs:3, road:1, cat:'work', secret:'market'},
   circle:   {n:'Stone Circle', cost:{}, rate:{j:10,c:4}, cat:'special', secret:'stones'},
   belltower:{n:'Bell Tower', cost:{c:120,s:90}, rate:{j:8,c:4}, road:1, cat:'special', secret:'bell'},
+  museum:   {n:'Curio Museum', cost:{c:150,w:60,s:100}, rate:{j:10,c:6}, road:1, cat:'special', secret:'museum'},
   lot:      {n:'Cleared lot', cost:{}, rate:{}, lv:0},
   k_flowers:{n:'Flower bed', cost:{}, rate:{j:1}, keep:1},
   k_gnome:  {n:'Garden gnome', cost:{}, rate:{j:1}, keep:1},
@@ -408,7 +411,7 @@ const B = {
   k_snowman:{n:'Snowman', cost:{}, rate:{j:1}, keep:1},
 };
 const SPECIALS = ['windmill','bakery','lighthouse','ferris','castle'];
-const ORDER = ['road','street','lookout','busstop','tramstop','rail','station','house','apartment','lumber','quarry','shop','workshop','docks','mine','orchard','well','pump','watertower','turbine','watermill','coalplant','park','tree','lantern','fountain','tower', 'bench2', ...SPECIALS, 'shrine', 'observatory', 'apiary', 'nightmarket', 'belltower'];
+const ORDER = ['road','street','lookout','busstop','tramstop','rail','station','house','apartment','lumber','quarry','shop','workshop','docks','mine','orchard','well','pump','watertower','turbine','watermill','coalplant','park','tree','lantern','fountain','tower', 'bench2', ...SPECIALS, 'shrine', 'observatory', 'apiary', 'nightmarket', 'belltower', 'museum'];
 // Secret recipes: found by arranging the town just so. Hints come from exploring, puzzle stars and messages in bottles.
 const RECIPES = [
   {id:'shrine', n:'Grove Shrine', hint:'Where water is ringed by green on every side, something sacred stirs.', how:'a fountain with a park on all four sides'},
@@ -777,7 +780,7 @@ function totals(t) {
   r.j -= GIFT_COST * S.gifts.size;
   if (S.discoveries.has('stones')) { r.c += 150; r.j += 30; }
   if (S.discoveries.has('bell')) { r.c += 100; r.j += 20; }
-  for (const [fid, f] of S.finds) { const g = BOTTLE_GIFT[f.kind]; if (g) for (const k in g) r[k] += g[k]; if (f.kind === 'fest') { const fe = FESTS[fid.split('-')[1]]; if (fe && fe.give) for (const k in fe.give) r[k] -= fe.give[k]; } if (f.kind === 'duet') r.c += 50 + 10 * Math.min(7, f.streak || 1); }
+  for (const [fid, f] of S.finds) { const g = BOTTLE_GIFT[f.kind]; if (g) for (const k in g) r[k] += g[k]; if (f.kind === 'fest') { const fe = FESTS[fid.split('-')[1]]; if (fe && fe.give) for (const k in fe.give) r[k] -= fe.give[k]; } if (f.kind === 'duet') r.c += 50 + 10 * Math.min(7, f.streak || 1); if (f.kind === 'trade') { const o = caravanOffers(+fid.slice(5).split('-')[0])[f.i]; if (o) { for (const k in o.give) r[k] -= o.give[k]; for (const k in o.get) if (RES.includes(k)) r[k] += Math.round(o.get[k] * f.mult); } } }
   for (const e of S.exps.values()) { r.c -= 20 + (e.rush ? 40 : 0); r.w -= 10; }
   for (const id of S.claims.keys()) { const c = CLAIM[id]; if (c) for (const k of RES) r[k] += (c.r[k] || 0) - ((c.give && c.give[k]) || 0); }
   for (const [id, p] of S.players) if (id !== S.uid) for (const k of RES) r[k] += p.banked[k];
@@ -801,7 +804,7 @@ function mutate(changes, refund) {
   });
 }
 function sparks() {
-  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0) + (S.discoveries.has('bell') ? 6 : 0) + [...S.finds.values()].filter(f => f.kind === 'sparks').length * 3 + [...S.finds.values()].filter(f => f.kind === 'duet').length * 2 + [...S.finds.values()].filter(f => f.kind === 'fest').length * 4;
+  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0) + (S.discoveries.has('bell') ? 6 : 0) + [...S.finds.values()].filter(f => f.kind === 'sparks').length * 3 + [...S.finds.values()].filter(f => f.kind === 'duet').length * 2 + [...S.finds.values()].filter(f => f.kind === 'fest').length * 4 + [...S.finds].filter(([, f]) => f.kind === 'trade').reduce((a, [id, f]) => { const o = caravanOffers(+id.slice(5).split('-')[0])[f.i]; return a + ((o && o.get.sp) || 0); }, 0);
   for (const [id, p] of S.players) if (id !== S.uid) n += p.sparks;
   for (const id of S.claims.keys()) n += (CLAIM[id] && CLAIM[id].r.sp) || 0;
   for (const id of S.unlocks.keys()) n -= B[id].bp;
@@ -1138,6 +1141,11 @@ Object.assign(BUILD, {
     for (let i = 0; i < 3; i++) { const x = -.28 + i * .28; m.box(.22, .14, .22, '#c9a57a', x, .02, 0).prism(.26, .12, .26, cols[i], x, .26, 0, {ry:Math.PI / 2}).box(.02, .26, .02, '#5a3520', x - .11, 0, .11).box(.02, .26, .02, '#5a3520', x + .11, 0, .11); }
     for (let i = 0; i < 7; i++) m.ball(.025, i % 2 ? '#ffe48a' : '#ff9ab8', -.38 + i * .127, .42 - Math.abs(i - 3) * .02, .2);
     return m.geo();
+  },
+  museum() {
+    const m = M().box(.8, .36, .6, '#efe6d6', 0, 0, -.04).prism(.86, .2, .66, '#a0522d', 0, .36, -.04).box(.84, .05, .66, '#d8ccb6', 0, .36, -.04);
+    for (let i = 0; i < 4; i++) m.cyl(.03, .03, .34, '#fffaf0', -.27 + i * .18, 0, .29, {seg:8});
+    return m.box(.14, .22, .02, '#5a3520', 0, 0, .262).ball(.05, '#e3b23c', 0, .62, -.04).geo();
   },
   belltower() {
     const m = M().box(.5, .9, .5, '#d9d2c4', 0, 0, 0).box(.56, .06, .56, '#b7ad9b', 0, .9, 0);
@@ -1839,7 +1847,7 @@ function bottleSpot() {
   }
   bottleCache = {k, spot:best}; return best;
 }
-function bottleKind(d) { const ks = ['hint', 'treasure', 'note', 'sparks', 'treasure', 'note'], k = ks[hashStr(S.cid + ':bk:' + d) % ks.length]; return k === 'hint' && hintsKnown() >= RECIPES.length ? 'treasure' : k; }
+function bottleKind(d) { const ks = ['hint', 'treasure', 'note', 'sparks', 'treasure', 'note', 'curio'], k = ks[hashStr(S.cid + ':bk:' + d) % ks.length]; return k === 'hint' && hintsKnown() >= RECIPES.length ? 'treasure' : k === 'curio' && nextCurio() < 0 ? 'treasure' : k; }
 function syncBottle() {
   const s = bottleSpot(), show = s && S.ready && !S.finds.has('b' + dayNo());
   if (!show) { if (bottleMesh) bottleMesh.visible = false; return; }
@@ -1852,11 +1860,12 @@ function syncBottle() {
 function openBottle() {
   const id = 'b' + dayNo(); if (S.finds.has(id)) return;
   if (!S.canWrite) return toast('This town is view only for you.');
-  const kind = bottleKind(dayNo()), doc = {by:S.uid, at:now(), kind};
+  const kind = bottleKind(dayNo()), doc = {by:S.uid, at:now(), kind}; if (kind === 'curio') doc.cur = nextCurio();
   S.finds.set(id, doc); write('finds', id, doc).catch(writeFail); syncBottle();
   showBottle(doc, true); refresh();
 }
 function bottleText(f) {
+  if (f.kind === 'curio' && CURIOS[f.cur]) return {title:'A curio', body:`Wrapped in a scrap of sailcloth: <b>${esc(CURIOS[f.cur].n)}</b>. <q>${esc(CURIOS[f.cur].d)}</q><br>It's in your curio collection now (${curiosOwned().size} of ${CURIOS.length}).`};
   if (f.kind === 'hint') { const r = recipeOrder()[Math.max(0, hintsKnown() - 1)]; return {title:'A torn page', body:`A page from someone's almanac, the ink half washed away: <blockquote>“${esc(r ? r.hint : 'Look closer at your own town.')}”</blockquote>It's been added to your Almanac.`}; }
   if (f.kind === 'treasure') return {title:'Treasure!', body:`Wrapped in oilcloth: a pouch of coins, some seasoned planks and a few cut stones.<div class="rw" style="justify-content:center;margin:8px 0 0">${ICON.c}+60 ${ICON.w}+30 ${ICON.s}+20</div>`};
   if (f.kind === 'sparks') return {title:'A spark in a jar', body:`Inside, three tiny blue lights fizz and dance. Blueprint sparks!<div class="rw" style="justify-content:center;margin:8px 0 0">${ICON.sp}+3 sparks</div>`};
@@ -1870,9 +1879,9 @@ function showBottle(f, mine) {
 }
 function ingestFinds(list) {
   const before = S.finds, m = new Map();
-  for (const [id, d] of list) if ((/^(b|duet|wish)\d+$/.test(id) || /^fest-(winter|spring|summer|autumn)-\d{4}$/.test(id)) && d && ['hint', 'treasure', 'note', 'sparks', 'duet', 'wish', 'fest'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, streak:clamp(Math.floor(num(d.streak)), 1, 99), with:String(d.with || ''), wishes:d.wishes && typeof d.wishes === 'object' ? Object.fromEntries(Object.entries(d.wishes).slice(0, 4).map(([k, v]) => [String(k), String(v || '').slice(0, 80)])) : {}});
+  for (const [id, d] of list) if ((/^(b|duet|wish)\d+$/.test(id) || /^fest-(winter|spring|summer|autumn)-\d{4}$/.test(id) || /^trade\d+-[0-2]$/.test(id)) && d && ['hint', 'treasure', 'note', 'sparks', 'duet', 'wish', 'fest', 'trade', 'curio'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, i:clamp(Math.floor(num(d.i)), 0, 2), mult:d.mult === 1.25 ? 1.25 : 1, cur:Number.isInteger(d.cur) && d.cur >= 0 && d.cur < CURIOS.length ? d.cur : -1, streak:clamp(Math.floor(num(d.streak)), 1, 99), with:String(d.with || ''), wishes:d.wishes && typeof d.wishes === 'object' ? Object.fromEntries(Object.entries(d.wishes).slice(0, 4).map(([k, v]) => [String(k), String(v || '').slice(0, 80)])) : {}});
   S.finds = m;
-  if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) { if (f.kind === 'fest') toast(`${nm(f.by)} opened the festival! Everyone celebrates.`); else if (f.kind !== 'wish') toast(f.kind === 'duet' ? `${nm(f.by)} collected today's duet reward for you both!` : `${nm(f.by)} found today's message in a bottle!`); }
+  if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) { if (f.kind === 'fest') toast(`${nm(f.by)} opened the festival! Everyone celebrates.`); else if (f.kind === 'trade') toast(`${nm(f.by)} traded with the Thornwick caravan${f.cur >= 0 ? ' and brought back a curio' : ''}`); else if (f.kind !== 'wish') toast(f.kind === 'duet' ? `${nm(f.by)} collected today's duet reward for you both!` : `${nm(f.by)} found today's message in a bottle!`); }
   syncBottle(); refresh();
 }
 
@@ -1926,8 +1935,9 @@ function animateLanterns(t) {
 function renderMemories() {
   const fs = [...S.finds].filter(([, f]) => f.kind === 'fest').sort((a, b) => b[1].at - a[1].at);
   const ws = [...S.finds.values()].filter(f => f.kind === 'wish').sort((a, b) => b.at - a.at);
-  $('#memories').innerHTML = (ws.length || fs.length) ? `<div class="list">${fs.map(([id, f]) => { const p = id.split('-'); return `<div class="item" style="grid-template-columns:1fr auto"><div><span class="who">${esc(FESTS[p[1]].n)} ${p[2]}</span><q>${esc(FESTS[p[1]].say)}</q></div><span class="when">${new Date(f.at).toLocaleDateString()}</span></div>`; }).join('')}${ws.map(f => `<div class="item" style="grid-template-columns:1fr auto"><div><span class="who">Wish lanterns with ${esc(nm(f.by === S.uid ? f.with : f.by))}</span>${Object.entries(f.wishes).filter(([, v]) => v).map(([u, v]) => `<q>${esc(u === S.uid ? 'You' : nm(u))}: “${esc(v)}”</q>`).join('')}</div><span class="when">${new Date(f.at).toLocaleDateString()}</span></div>`).join('')}</div>`
-    : '<div class="empty">When you\'re both here after dark, light a wish lantern together from Who\'s here. Your wishes are kept here.</div>';
+  const own = curiosOwned(), album = `<div class="item" style="grid-template-columns:1fr"><div><span class="who">Curios · ${own.size} of ${CURIOS.length}${own.size >= CURIOS.length ? ' · the Curio Museum is unlocked' : ''}</span><q>${CURIOS.map((c, i) => own.has(i) ? esc(c.n) : '???').join(' · ')}</q></div></div>`;
+  $('#memories').innerHTML = album + ((ws.length || fs.length) ? `<div class="list">${fs.map(([id, f]) => { const p = id.split('-'); return `<div class="item" style="grid-template-columns:1fr auto"><div><span class="who">${esc(FESTS[p[1]].n)} ${p[2]}</span><q>${esc(FESTS[p[1]].say)}</q></div><span class="when">${new Date(f.at).toLocaleDateString()}</span></div>`; }).join('')}${ws.map(f => `<div class="item" style="grid-template-columns:1fr auto"><div><span class="who">Wish lanterns with ${esc(nm(f.by === S.uid ? f.with : f.by))}</span>${Object.entries(f.wishes).filter(([, v]) => v).map(([u, v]) => `<q>${esc(u === S.uid ? 'You' : nm(u))}: “${esc(v)}”</q>`).join('')}</div><span class="when">${new Date(f.at).toLocaleDateString()}</span></div>`).join('')}</div>`
+    : '<div class="empty">When you\'re both here after dark, light a wish lantern together from Who\'s here. Your wishes are kept here.</div>');
 }
 
 // ---------- postcards: a framed snapshot of your town ----------
@@ -1989,6 +1999,45 @@ function renderFest() {
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span class="hint" style="margin:0">${f.done ? `Opened by ${esc(nm(f.done.by))} ${ago(f.done.at)}` : `${f.have} / ${f.want}${f.fe.give ? ' wood' : ''}`}</span>
     ${f.done ? '<span class="ok">Celebrated</span>' : f.ready ? `<button class="btn" id="festGo" style="padding:8px 14px;min-height:40px">${f.fe.give ? 'Light the bonfire' : 'Open the festival'}</button>` : `<span class="rw">${ICON.c}150 ${ICON.j}40 ${ICON.sp}4</span>`}</div></div>`;
 }
+
+// ---------- the Thornwick caravan and curios ----------
+const CURIOS = [
+  {n:'Brass compass', d:'It points firmly at your town hall, whichever way you turn.'}, {n:'Pressed flower', d:'A blue flower nobody here can name, pressed in wax paper.'},
+  {n:'Snow globe', d:'A tiny town inside, oddly like yours, with snow that never quite settles.'}, {n:'Tin soldier', d:'One arm raised, as if waving hello.'},
+  {n:'Music box', d:'It plays four notes and stops. They sound like the Sunken Bell.'}, {n:'Map fragment', d:'A corner of a map with a dotted line running off the edge.'},
+  {n:'Glass marble', d:'Swirls of green inside, like a whole forest in a ball.'}, {n:'Lucky horseshoe', d:'Still warm, somehow. Hang it the right way up.'},
+];
+const curiosOwned = () => new Set([...S.finds.values()].filter(f => (f.kind === 'curio' || f.kind === 'trade') && f.cur >= 0).map(f => f.cur));
+const nextCurio = () => { const own = curiosOwned(), free = CURIOS.map((_, i) => i).filter(i => !own.has(i)); return free.length ? free[hashStr(S.cid + ':cur:' + dayNo()) % free.length] : -1; };
+const CARAVAN = [
+  {give:{w:40}, get:{s:25}}, {give:{s:30}, get:{c:70}}, {give:{c:80}, get:{w:45}}, {give:{j:25}, get:{c:60}}, {give:{w:60, s:20}, get:{sp:2}},
+  {give:{c:60}, get:{s:30}}, {give:{w:50}, get:{c:65}}, {give:{s:40}, get:{w:70}},
+];
+function caravanOffers(d) {
+  const r = rng(hashStr(S.cid + ':caravan:' + d)), pool = CARAVAN.slice(), out = [];
+  for (let i = 0; i < 2; i++) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  out.push(r() < .5 ? {give:{c:120, j:20}, get:{curio:1}} : pool[Math.floor(r() * pool.length)]);
+  return out;
+}
+const caravanMult = () => decided('trade', 'harbour') || decided('transit', 'rail') ? 1.25 : 1;
+function caravanTrade(i) {
+  const d = dayNo(), id = `trade${d}-${i}`, o = caravanOffers(d)[i]; if (!o || S.finds.has(id) || !S.canWrite) return;
+  const {r} = totals(now()); if (!canAfford(o.give, r)) return toast('Not enough ' + missing(o.give, r));
+  if (o.get.curio && nextCurio() < 0) return toast('You already have every curio Thornwick ever had.');
+  const doc = {by:S.uid, at:now(), kind:'trade', i, mult:caravanMult()}; if (o.get.curio) doc.cur = nextCurio();
+  S.finds.set(id, doc); write('finds', id, doc).catch(writeFail);
+  if (o.get.curio) { confetti(); sound('bottle'); modal(`<h2>A curio from Thornwick</h2><p>The trader unwraps it carefully: <b>${esc(CURIOS[doc.cur].n)}</b>.</p><blockquote>“${esc(CURIOS[doc.cur].d)}”</blockquote><p class="hint">${curiosOwned().size} of ${CURIOS.length} curios collected.${curiosOwned().size >= CURIOS.length ? ' You can build a Curio Museum now!' : ''}</p><button class="btn" id="mclose">Lovely</button>`); $('#mclose').onclick = closeModal; }
+  else toast('Deal done with the Thornwick caravan');
+  refresh();
+}
+function renderCaravan() {
+  const d = dayNo(), offers = caravanOffers(d), mult = caravanMult(), {r} = totals(now());
+  const show = g => Object.entries(g).map(([k, v]) => k === 'curio' ? '<b>a curio</b>' : k === 'sp' ? `${ICON.sp}${v}` : `${ICON[k]}${k in RNAME ? Math.round(v * (g === offers.x ? 1 : 1)) : v}`).join(' ');
+  $('#caravan').innerHTML = `<p class="hint">Traders from the neighbouring village of Thornwick come by every day with new offers. Each deal can be taken once a day, by either of you.${mult > 1 ? ' <b>Your ' + (decided('trade', 'harbour') ? 'harbour' : 'railway') + ' gets you 25% more from every deal.</b>' : ''}</p>
+    <div class="list">${offers.map((o, i) => { const done = S.finds.get(`trade${d}-${i}`), get = Object.fromEntries(Object.entries(o.get).map(([k, v]) => [k, RES.includes(k) ? Math.round(v * mult) : v]));
+      return `<div class="item" style="grid-template-columns:1fr auto"><div><span class="who">They give ${show(get)}</span><q>for ${show(o.give)}</q></div>${done ? `<span class="when">${done.by === S.uid ? 'You' : esc(nm(done.by))} traded</span>` : `<button class="btn${canAfford(o.give, r) ? '' : ' alt'}" data-car="${i}" style="padding:8px 12px;min-height:40px">Trade</button>`}</div>`; }).join('')}</div>`;
+}
+$('#caravan').addEventListener('click', e => { const b = e.target.closest('[data-car]'); if (b) caravanTrade(+b.dataset.car); });
 
 // ---------- the daily duet: a small challenge each of you does your half of ----------
 const DUETS = [
@@ -2111,7 +2160,7 @@ renderSoundBtn();
 
 // ---------- the council ----------
 const decided = (m, c) => S.decisions.has(m) && S.decisions.get(m).c === c;
-function known(ty) { const d = B[ty]; if (!d) return false; if (d.secret) return d.secret !== 'stones' && S.discoveries.has(d.secret); if (d.dec) return decided(d.dec[0], d.dec[1]); if (d.decAny) return S.decisions.has(d.decAny); return true; }
+function known(ty) { const d = B[ty]; if (!d) return false; if (d.secret === 'museum') return curiosOwned().size >= CURIOS.length; if (d.secret) return d.secret !== 'stones' && S.discoveries.has(d.secret); if (d.dec) return decided(d.dec[0], d.dec[1]); if (d.decAny) return S.decisions.has(d.decAny); return true; }
 function councillors() {
   const live = new Set(S.peers.map(p => p.by)), ids = new Set([S.uid]);
   for (const [id, p] of S.players) if (live.has(id) || now() - (p.lastSeen || p.joined || now()) < 14 * 86400000) ids.add(id);
@@ -2470,7 +2519,7 @@ function renderTown() {
     <div class="hint" style="margin:0"><b>${LEVELS[li].n}</b>${nx ? ` · ${nx.p - pop} more people to become a ${nx.n}` : ' · the biggest it gets'}</div>
     <div class="bar"><i style="width:${nx ? clamp((pop - LEVELS[li].p) / (nx.p - LEVELS[li].p) * 100, 2, 100) : 100}%"></i></div>
     <p class="hint cost" style="justify-content:flex-start;font-size:14px;margin:6px 0 12px">Town makes ${RES.map(k => `${ICON[k]}${fmt(rate[k])}`).join(' ')} per minute, even while you're away.</p>`;
-  renderEcon(); renderAlmanac(); renderMysteries(); renderMemories();
+  renderEcon(); renderAlmanac(); renderMysteries(); renderMemories(); renderCaravan();
   const ev = [];
   for (const t of S.tiles.values()) if (!netType(t.t) && t.t !== 'lot' && !B[t.t].keep) ev.push([t.at, t.by, `built ${B[t.t].n.toLowerCase()}`]);
   for (const g of S.gifts.values()) { ev.push([g.at, g.by, 'hid a surprise somewhere']); if (g.foundBy) ev.push([g.foundAt, g.foundBy, `found ${g.by === S.uid ? 'your' : nm(g.by) + "'s"} ${B[g.k].n.toLowerCase()}`]); }
@@ -2478,7 +2527,7 @@ function renderTown() {
   for (const [id, u] of S.unlocks) ev.push([u.at, u.by, `unlocked the ${B[id].n.toLowerCase()} blueprint`]);
   for (const v of S.votes.values()) { const m = MOTIONS.find(x => x.id === v.m), o = m && m.opts.find(x => x.id === v.c); if (o) ev.push([v.at, v.by, `voted for ${o.n.toLowerCase()}`]); }
   for (const [k, e] of S.exps) { ev.push([e.at, e.by, `sent a scout ${compass(...k.split('_').map(Number))}`]); }
-  for (const f of S.finds.values()) ev.push([f.at, f.by, f.kind === 'duet' ? 'completed the daily duet' : f.kind === 'wish' ? `released wish lanterns with ${nm(f.with)}` : f.kind === 'fest' ? 'opened a festival' : 'opened a message in a bottle']);
+  for (const f of S.finds.values()) ev.push([f.at, f.by, f.kind === 'duet' ? 'completed the daily duet' : f.kind === 'wish' ? `released wish lanterns with ${nm(f.with)}` : f.kind === 'fest' ? 'opened a festival' : f.kind === 'trade' ? 'traded with the Thornwick caravan' : 'opened a message in a bottle']);
   for (const [id, d] of S.discoveries) { const r = RECIPES.find(x => x.id === id); ev.push([d.at, d.by, r ? `discovered the ${r.n}` : 'woke the old stones']); }
   ev.sort((a, b) => b[0] - a[0]);
   $('#feed').innerHTML = ev.length ? `<div class="list">${ev.slice(0, 12).map(([at, by, txt]) => `<div class="item"><i class="pip" style="background:${colOf(by)}"></i><div><span class="who">${esc(nm(by))}</span> ${esc(txt)}</div><span class="when">${ago(at)}</span></div>`).join('')}</div>` : '<div class="empty">Nothing built yet. The first road is the hardest.</div>';
