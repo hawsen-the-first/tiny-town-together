@@ -1916,7 +1916,7 @@ function showBottle(f, mine) {
 }
 function ingestFinds(list) {
   const before = S.finds, m = new Map();
-  for (const [id, d] of list) if ((/^(b|duet|wish|pet|cup)\d+$/.test(id) || /^dig\d+-[A-Za-z0-9_.~:@+-]{1,64}$/.test(id) || /^fest-(winter|spring|summer|autumn)-\d{4}$/.test(id) || /^trade\d+-[0-2]$/.test(id)) && d && ['hint', 'treasure', 'note', 'sparks', 'duet', 'wish', 'fest', 'trade', 'curio', 'page', 'pet', 'dig', 'cup'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, p:clamp(Math.floor(num(d.p)), 1, 3), i:clamp(Math.floor(num(d.i)), 0, 2), mult:d.mult === 1.25 ? 1.25 : 1, cur:Number.isInteger(d.cur) && d.cur >= 0 && d.cur < CURIOS.length ? d.cur : -1, streak:clamp(Math.floor(num(d.streak)), 1, 99), with:String(d.with || ''), wishes:d.wishes && typeof d.wishes === 'object' ? Object.fromEntries(Object.entries(d.wishes).slice(0, 4).map(([k, v]) => [String(k), String(v || '').slice(0, 80)])) : {}});
+  for (const [id, d] of list) if ((/^(b|duet|wish|pet|cup)\d+$/.test(id) || /^key\d+-[A-Za-z0-9_.~:@+-]{1,64}$/.test(id) || /^dig\d+-[A-Za-z0-9_.~:@+-]{1,64}$/.test(id) || /^fest-(winter|spring|summer|autumn)-\d{4}$/.test(id) || /^trade\d+-[0-2]$/.test(id)) && d && ['hint', 'treasure', 'note', 'sparks', 'duet', 'wish', 'fest', 'trade', 'curio', 'page', 'pet', 'dig', 'cup'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, p:clamp(Math.floor(num(d.p)), 1, 3), i:clamp(Math.floor(num(d.i)), 0, 2), mult:d.mult === 1.25 ? 1.25 : 1, cur:Number.isInteger(d.cur) && d.cur >= 0 && d.cur < CURIOS.length ? d.cur : -1, streak:clamp(Math.floor(num(d.streak)), 1, 99), with:String(d.with || ''), wishes:d.wishes && typeof d.wishes === 'object' ? Object.fromEntries(Object.entries(d.wishes).slice(0, 4).map(([k, v]) => [String(k), String(v || '').slice(0, 80)])) : {}});
   S.finds = m; syncWreck(); syncDig();
   if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) { if (f.kind === 'dig') toast(`${nm(f.by)} dug at the X today. ${digState().total} of 3 done.`); else if (f.kind === 'pet') toast(`${nm(f.by)} gave ${petName()} a cuddle`); else if (f.kind === 'fest') toast(`${nm(f.by)} opened the festival! Everyone celebrates.`); else if (f.kind === 'trade') toast(`${nm(f.by)} traded with the Thornwick caravan${f.cur >= 0 ? ' and brought back a curio' : ''}`); else if (f.kind !== 'wish') toast(f.kind === 'duet' ? `${nm(f.by)} collected today's duet reward for you both!` : `${nm(f.by)} found today's message in a bottle!`); }
   syncBottle(); refresh();
@@ -2432,7 +2432,8 @@ function applyLite() {
   layout();
 }
 // ---------- what's new: a short card after each update ----------
-const WHATS_NEW = {v:'2026-11-fireworks', items:[
+const WHATS_NEW = {v:'2026-11-key', items:[
+  ['Golden keys', 'sometimes appear in Market Match. Bring one to the bottom row for a curio.'],
   ['Fireworks', 'set them off from Who\'s here and everyone online sees the show.'], ['Anniversaries', 'every month on the day you founded your town.'],
   ['The Thornwick Cup', 'a weekly challenge against the neighbouring town.'], ['Battery saver', 'in the Town tab settings, for warm phones.'],
   ['The Lost Map', 'a finale that ties the mysteries together. You\'ll need both your spades.'], ['Notes on buildings', 'pin a message for your partner to find.'],
@@ -3330,6 +3331,8 @@ const pk = (r, c) => r * 16 + c, pu = k => [k >> 4, k & 15];
 const inB = (r, c) => r >= 0 && c >= 0 && r < PZ_N && c < PZ_N;
 const newPiece = (t, sp) => ({id:P.nid++, t, sp:sp || ''});
 const rndT = () => Math.floor(Math.random() * PZ_T);
+const KEY_T = 6; PART.push('<svg viewBox="0 0 20 20"><circle cx="6" cy="10" r="4.2" fill="none" stroke="#e3b23c" stroke-width="2.6"/><path d="M10 10h8.5M15 10v3.5M17.5 10v2.5" stroke="#e3b23c" stroke-width="2.6" stroke-linecap="round"/><circle cx="6" cy="10" r="1.4" fill="#fff6d6"/></svg>');
+const keyToday = () => S.finds.has(`key${dayNo()}-${S.uid}`);
 function swapCells(r1, c1, r2, c2) { const g = P.grid; [g[r1][c1], g[r2][c2]] = [g[r2][c2], g[r1][c1]]; }
 function pzRuns() {
   const g = P.grid, runs = [];
@@ -3370,7 +3373,7 @@ function pzRender() {
 }
 function pzHud() {
   $('#pzMoves').textContent = P.moves; $('#pzScore').textContent = P.score;
-  $('#pzGoals').innerHTML = P.goals.map(g => { const left = Math.max(0, g.n - P.got[g.t]); return `<div class="goal${left ? '' : ' done'}">${PART[g.t]}${left || '✓'}</div>`; }).join('');
+  $('#pzGoals').innerHTML = P.goals.map(g => { const left = Math.max(0, g.n - P.got[g.t]); return `<div class="goal${left ? '' : ' done'}">${PART[g.t]}${left || '✓'}</div>`; }).join('') + (P.keyOn || P.keyGot ? `<div class="goal${P.keyGot ? ' done' : ''}" title="Golden key">${PART[KEY_T]}${P.keyGot ? '✓' : '↓'}</div>` : '');
 }
 async function pzClear(kill, make) {
   const g = P.grid, makeKeys = new Set(make.map(m => pk(m.r, m.c))), seen = new Set(kill), q = [...kill];
@@ -3384,7 +3387,7 @@ async function pzClear(kill, make) {
     for (const [a, b] of add) if (inB(a, b) && !seen.has(pk(a, b))) { seen.add(pk(a, b)); q.push(pk(a, b)); }
   }
   let n = 0;
-  for (const k of seen) { const [r, c] = pu(k), p = g[r][c]; if (!p) continue; if (p.t >= 0) P.got[p.t]++; n++; g[r][c] = null; }
+  for (const k of seen) { const [r, c] = pu(k), p = g[r][c]; if (!p || p.t === KEY_T) continue; if (p.t >= 0) P.got[p.t]++; n++; g[r][c] = null; }
   for (const m of make) g[m.r][m.c] = newPiece(m.t, m.sp);
   P.combo++; P.score += n * 10 * P.combo;
   pzRender(); pzHud(); await sleep(230);
@@ -3413,6 +3416,8 @@ function pzGravity() {
 async function pzCascade() {
   for (;;) {
     pzGravity(); pzRender(); await sleep(230);
+    const kc = P.keyOn ? P.grid[PZ_N - 1].findIndex(p => p && p.t === KEY_T) : -1;
+    if (kc >= 0) { P.grid[PZ_N - 1][kc] = null; P.keyOn = false; P.keyGot = true; sound('bottle'); pzHud(); continue; }
     const runs = pzRuns(); if (!runs.length) break;
     await pzResolve(runs, null);
   }
@@ -3461,10 +3466,13 @@ function openPuzzle() {
   S.me.tk--; saveMe();
   const li = lvlOf(totals(now()).pop), pool = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - .5), ng = li >= 2 ? 3 : 2;
   P.goals = pool.slice(0, ng).map(t => ({t, n:(ng === 3 ? 7 : 9) + li + Math.floor(Math.random() * 4)}));
-  Object.assign(P, {moves:20, score:0, got:[0,0,0,0,0,0], done:false, busy:false, sel:null, open:true, combo:0});
+  Object.assign(P, {moves:20, score:0, got:[0,0,0,0,0,0], done:false, busy:false, sel:null, open:true, combo:0, keyOn:false, keyGot:false});
   P.els.forEach(el => el.remove()); P.els.clear();
   $('#pzEnd').hidden = true; $('#puzzle').hidden = false;
-  pzFill(); pzHud(); pzLayout(); pzRender();
+  pzFill();
+  if (!keyToday() && Math.random() < .55) { P.grid[0][Math.floor(Math.random() * PZ_N)] = newPiece(KEY_T); P.keyOn = true; }
+  $('.pzTip').textContent = P.keyOn ? 'A golden key is on the board! Clear the pieces under it to bring it down to the bottom row.' : 'Swap neighbours to match 3. Match 4 for a rocket, an L or T for a bomb, 5 in a row for a rainbow.';
+  pzHud(); pzLayout(); pzRender();
   if (S.room) S.room.presence({m:'puzzle'}).catch(() => {});
   refresh();
 }
@@ -3473,13 +3481,15 @@ function pzEnd(win) {
   const stars = win ? 1 + (P.moves >= 4) + (P.moves >= 8) : 0, mult = win ? 1.5 : 1;
   const res = {c:Math.round(P.got[0] * mult), w:Math.round(P.got[1] * mult), s:Math.round(P.got[2] * mult), j:Math.round(P.got[3] * mult / 2)};
   for (const k of RES) S.me.banked[k] += res[k];
+  let keyLine = '';
+  if (P.keyGot && !keyToday() && S.canWrite) { const cur = nextCurio(), id = `key${dayNo()}-${S.uid}`, doc = cur >= 0 ? {by:S.uid, at:now(), kind:'curio', cur} : {by:S.uid, at:now(), kind:'sparks'}; S.finds.set(id, doc); write('finds', id, doc).catch(writeFail); keyLine = cur >= 0 ? `The golden key opens a little box: <b>${esc(CURIOS[cur].n)}</b>!` : 'The golden key opens a little box of 3 blueprint sparks.'; }
   if (win) bumpToday('wins', true); S.me.sparks += stars; S.me.stars += stars; S.me.best = Math.max(S.me.best, P.score); S.me.runs++;
   saveMe(); refresh();
   const e = $('#pzEnd');
   e.innerHTML = `<div class="card"><h2>${win ? 'Order filled!' : 'Out of moves'}</h2>
     <div class="stars">${[0, 1, 2].map(i => i < stars ? '<i>★</i>' : '★').join('')}</div>
     <p class="hint" style="margin:0">Score ${P.score}${P.score >= S.me.best && P.score > 0 ? ' · your best yet' : ''}${win ? ' · market bonus +50%' : ''}</p>
-    <div class="rw">${RES.filter(k => res[k]).map(k => `<span>${ICON[k]}+${res[k]}</span>`).join('')}${stars ? `<span>${ICON.sp}+${stars} spark${stars > 1 ? 's' : ''}</span>` : ''}</div>
+    ${keyLine ? `<p style="margin:4px 0 8px">${keyLine}</p>` : ''}<div class="rw">${RES.filter(k => res[k]).map(k => `<span>${ICON[k]}+${res[k]}</span>`).join('')}${stars ? `<span>${ICON.sp}+${stars} spark${stars > 1 ? 's' : ''}</span>` : ''}</div>
     ${win ? '' : '<p class="hint">You keep everything you matched. Fill the order to win sparks.</p>'}
     <div class="rowb" style="justify-content:center;margin:0"><button class="btn" id="pzAgain"${S.me.tk > 0 ? '' : ' disabled'}>Again · ${S.me.tk} left</button><button class="btn alt" id="pzBack">Back to town</button></div></div>`;
   e.hidden = false;
