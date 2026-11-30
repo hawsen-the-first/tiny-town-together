@@ -147,6 +147,7 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **Sound effects.** Soft synthesised chimes play for discoveries, bottles, the waking stones and the bell. You can switch them off in the Town tab.
 - **Settings** (Town tab): sound effects, seasons hemisphere, and a battery saver that turns off shadows, renders at a lower resolution and caps the frame rate at 30 fps.
 - **What's new card.** After an update, returning players see a short list of what's new, once.
+- **Guidebook.** A spoiler-free "how things work" in the Town tab, covering homes and jobs, water and power, repairs, the council, exploring, secrets, daily things and playing together.
 - **Getting started.** A checklist at the top of the Council tab walks a new player through the basics. You can hide it.
 
 ## Multiplayer model (why it doesn't conflict)
