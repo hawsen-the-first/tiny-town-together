@@ -1,0 +1,11 @@
+{
+  "name": "tiny-town-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted sync server for Tiny Town Together",
+  "type": "module",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "8.18.3" }
+}

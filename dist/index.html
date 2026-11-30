@@ -247,6 +247,7 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
       <section class="pane" id="p-town" hidden>
         <label class="f" for="tname">Town name</label>
         <input type="text" id="tname" maxlength="32">
+        <div id="meNameBox" hidden><label class="f" for="mename">Your name</label><input type="text" id="mename" maxlength="20"></div>
         <div id="townStats"></div>
         <h3>Who's here</h3>
         <div class="rowb" id="townPeople"></div>
@@ -255,7 +256,7 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
         <h3>Keepsakes album</h3>
         <div id="album"></div>
         <h3>Play together</h3>
-        <p class="hint">Everyone who opens this page builds the <b>same town</b>, live. To invite your partner, share this page with them as a <b>Contributor</b>. Buildings keep producing while you're both away.</p>
+        <p class="hint" id="inviteHint">Everyone who opens this page builds the <b>same town</b>, live. To invite your partner, share this page with them as a <b>Contributor</b>. Buildings keep producing while you're both away.</p>
         <p class="hint">Town code: <b id="code"></b>. You can also start a separate town, or join one by its code.</p>
         <div class="rowb">
           <input type="text" id="joinCode" maxlength="24" placeholder="Town code" style="flex:1 1 140px;width:auto">
@@ -455,11 +456,12 @@ const missing = (cost, r) => RES.filter(k => r[k] < (cost[k] || 0)).map(k => RNA
 
 // ---------- names ----------
 const NAMES = new Map(), nameReq = new Set();
-const nm = id => id === S.uid ? 'You' : (NAMES.get(id)?.name || 'Partner');
+const nm = id => id === S.uid ? 'You' : S.mode === 'server' ? ((S.players.get(id) || {}).name || 'Partner') : (NAMES.get(id)?.name || 'Partner');
 const colOf = id => NAMES.get(id)?.color || PAL[hashStr(id || 'x') % PAL.length];
 async function resolveNames(ids) {
   const need = [...new Set(ids)].filter(i => i && !NAMES.has(i) && !nameReq.has(i));
   if (!need.length) return;
+  if (S.mode === 'server') return refresh();
   if (S.mode === 'cloud' && S.user) {
     need.forEach(i => nameReq.add(i));
     try {
@@ -544,7 +546,7 @@ let meT = 0;
 function saveMe() {
   if (!S.meLoaded || !S.canWrite) return;
   clearTimeout(meT);
-  meT = setTimeout(() => write('players', S.uid, {banked:S.me.banked, lastSeen:S.me.lastSeen, joined:S.me.joined, sparks:S.me.sparks, stars:S.me.stars, best:S.me.best, tk:S.me.tk, tkAt:S.me.tkAt, runs:S.me.runs}).catch(writeFail), 300);
+  meT = setTimeout(() => write('players', S.uid, {banked:S.me.banked, lastSeen:S.me.lastSeen, joined:S.me.joined, sparks:S.me.sparks, stars:S.me.stars, best:S.me.best, tk:S.me.tk, tkAt:S.me.tkAt, runs:S.me.runs, ...(S.mode === 'server' ? {name:S.me.name || ''} : {})}).catch(writeFail), 300);
 }
 
 // ---------- three.js scene ----------
@@ -1197,6 +1199,8 @@ $('#cityBtn').onclick = () => setTab('town');
 $('#banner').onclick = () => { if (S.mode === 'local') { $('#banner').hidden = true; S.bannerSeen = true; requestAnimationFrame(layout); } };
 $('#tname').addEventListener('change', e => { const n = e.target.value.trim().slice(0, 32); if (!S.canWrite) return; S.meta.name = n; $('#cityName').textContent = n || 'Our Little Town'; S.store.setMeta({...S.meta, name:n}).catch(writeFail); });
 $('#tname').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+$('#mename').addEventListener('change', e => { const n = e.target.value.trim().slice(0, 20); if (!n) return; S.me.name = n; try { localStorage.setItem('ttt-name', n); } catch (x) {} saveMe(); refresh(); });
+$('#mename').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 $('#joinGo').onclick = () => { const c = $('#joinCode').value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24); if (c) location.hash = c === 'home' ? '' : 't-' + c.replace(/^t-/, ''); };
 $('#newTown').onclick = () => { location.hash = 't-' + Math.random().toString(36).slice(2, 8); };
 window.addEventListener('hashchange', () => connect(cidFromHash()));
@@ -1226,7 +1230,7 @@ function renderPeeps() {
   const online = new Map();
   for (const p of S.peers) if (p.by) online.set(p.by, true);
   const ids = [S.uid, ...new Set([...S.players.keys(), ...online.keys()])].filter((v, i, a) => v && a.indexOf(v) === i).slice(0, 5);
-  $('#peeps').innerHTML = ids.map(id => `<div class="av ${online.has(id) || id === S.uid ? 'on' : ''}" style="background:${colOf(id)}" title="${esc(nm(id))}">${esc((id === S.uid ? (NAMES.get(id)?.name || 'Me') : nm(id)).slice(0, 1).toUpperCase())}</div>`).join('');
+  $('#peeps').innerHTML = ids.map(id => `<div class="av ${online.has(id) || id === S.uid ? 'on' : ''}" style="background:${colOf(id)}" title="${esc(nm(id))}">${esc((id === S.uid ? (S.me.name || NAMES.get(id)?.name || 'Me') : nm(id)).slice(0, 1).toUpperCase())}</div>`).join('');
   const tp = $('#townPeople');
   if (tp) tp.innerHTML = ids.map(id => `<span class="item" style="grid-template-columns:auto auto;padding:6px 10px"><i class="pip" style="background:${online.has(id) || id === S.uid ? '#3ddc84' : '#c9c1b1'}"></i><b>${esc(id === S.uid ? 'You' : nm(id))}</b></span>`).join('') + (S.room ? '<button class="btn alt" id="waveBtn">Wave hello</button>' : '');
   const wb = $('#waveBtn'); if (wb) wb.onclick = wave;
@@ -1261,6 +1265,11 @@ function renderTown() {
   if (document.activeElement !== $('#tname')) $('#tname').value = S.meta.name || '';
   $('#tname').disabled = !S.canWrite;
   $('#code').textContent = S.cid;
+  $('#meNameBox').hidden = S.mode !== 'server';
+  if (S.mode === 'server') {
+    if (document.activeElement !== $('#mename')) $('#mename').value = S.me.name || '';
+    $('#inviteHint').innerHTML = `Everyone who opens <b>${esc(location.host)}</b> builds the <b>same town</b>, live. Send your partner that address. Buildings keep producing while you're both away.`;
+  }
   $('#townStats').innerHTML = `<div class="stats"><div class="stat"><b>${pop}</b><span>people</span></div><div class="stat"><b>${S.tiles.size}</b><span>tiles built</span></div><div class="stat"><b>${[...S.gifts.values()].filter(g => g.foundBy).length}</b><span>surprises found</span></div></div>
     <div class="hint" style="margin:0"><b>${LEVELS[li].n}</b>${nx ? ` · ${nx.p - pop} more people to become a ${nx.n}` : ' · the biggest it gets'}</div>
     <div class="bar"><i style="width:${nx ? clamp((pop - LEVELS[li].p) / (nx.p - LEVELS[li].p) * 100, 2, 100) : 100}%"></i></div>
@@ -1310,7 +1319,8 @@ setInterval(() => {
 function showBanner() {
   const b = $('#banner'); let h = '';
   if (!S.ready && S.slow) h = "Can't reach your town yet. Showing what we have so far.";
-  else if (!S.ready && S.mode === 'cloud') h = 'Connecting to your town…';
+  else if (S.mode === 'server' && S.offline && S.ready) h = 'Lost the town server. Reconnecting… your changes will sync when it is back.';
+  else if (!S.ready && S.mode !== 'local') h = 'Connecting to your town…';
   else if (!S.canWrite) h = 'You can look around, but this town is view only for you. Ask whoever shared it for Contributor access to build together.';
   else if (S.mode === 'local') h = window.TTT_PWA ? 'Playing on this device. Progress is saved here, even offline.' : 'Solo preview: progress stays on this device. Open the shared page to build with your partner.';
   b.innerHTML = esc(h); b.hidden = !h || (S.mode === 'local' && S.ready && S.canWrite && S.bannerSeen); requestAnimationFrame(layout);
@@ -1331,7 +1341,7 @@ function ingestTiles(list) {
 const num = v => Number.isFinite(+v) ? +v : 0;
 function ingestPlayers(list) {
   const m = new Map();
-  for (const [id, d] of list) { const b = (d && d.banked) || {}; m.set(id, {banked:{c:num(b.c), w:num(b.w), s:num(b.s), j:num(b.j)}, lastSeen:num(d && d.lastSeen), joined:num(d && d.joined), sparks:Math.max(0, num(d && d.sparks)), stars:Math.max(0, num(d && d.stars)), best:num(d && d.best), tk:d && d.tk !== undefined ? clamp(Math.floor(num(d.tk)), 0, TK_MAX) : TK_MAX, tkAt:num(d && d.tkAt), runs:num(d && d.runs)}); }
+  for (const [id, d] of list) { const b = (d && d.banked) || {}; m.set(id, {banked:{c:num(b.c), w:num(b.w), s:num(b.s), j:num(b.j)}, lastSeen:num(d && d.lastSeen), joined:num(d && d.joined), sparks:Math.max(0, num(d && d.sparks)), stars:Math.max(0, num(d && d.stars)), best:num(d && d.best), tk:d && d.tk !== undefined ? clamp(Math.floor(num(d.tk)), 0, TK_MAX) : TK_MAX, tkAt:num(d && d.tkAt), runs:num(d && d.runs), name:String((d && d.name) || '').slice(0, 20)}); }
   S.players = m; refresh(); resolveNames([...m.keys()]);
 }
 function ingestGifts(list) {
@@ -1388,6 +1398,80 @@ function welcomeBack(since) {
 }
 const cidFromHash = () => { const h = decodeURIComponent(location.hash.slice(1)); return /^t-[a-z0-9-]{1,24}$/.test(h) ? h.slice(2) : 'home'; };
 
+
+// ---------- self-hosted server mode (homelab) ----------
+let SKEY = ''; try { SKEY = localStorage.getItem('ttt-key') || ''; } catch (e) {}
+function askText(title, body, ph, type) {
+  return new Promise(res => {
+    modal(`<h2>${title}</h2><p>${body}</p><form id="askF"><input id="askI" type="${type || 'text'}" maxlength="64" placeholder="${ph}" style="width:100%;margin:0 0 12px" autocomplete="off"><button class="btn" style="width:100%">Continue</button></form>`);
+    const i = $('#askI'); setTimeout(() => i.focus(), 50);
+    $('#askF').onsubmit = e => { e.preventDefault(); const v = i.value.trim(); if (v) { closeModal(); res(v); } };
+  });
+}
+async function serverGate() {
+  for (let tries = 0; ; tries++) {
+    let r = null; try { r = await fetch('/api/hello?key=' + encodeURIComponent(SKEY), {cache:'no-store'}); } catch (e) {}
+    if (!r) break; // offline: carry on, the socket keeps retrying
+    if (r.ok) break;
+    SKEY = await askText(tries ? 'That key didn\'t work' : 'Town key', 'This town server asks for a key. Whoever set it up can tell you.', 'Key', 'password');
+    try { localStorage.setItem('ttt-key', SKEY); } catch (e) {}
+  }
+  let name = ''; try { name = localStorage.getItem('ttt-name') || ''; } catch (e) {}
+  if (!name) { name = (await askText('What should we call you?', 'Your partner sees this name on your cursor and in the town feed.', 'Your name')).slice(0, 20); try { localStorage.setItem('ttt-name', name); } catch (e) {} }
+}
+function serverLink(cid, uid) {
+  const COLS = ['tiles','players','gifts','claims','unlocks','meta'];
+  const cache = {}, subs = {}; COLS.forEach(c => { cache[c] = new Map(); subs[c] = []; });
+  const pend = new Map(), peerH = [], evH = {};
+  let ws = null, open = false, closed = false, retry = 500, queue = [], seq = 0, peers = [], mine = {}, me = '';
+  const emitCol = c => c === 'meta' ? subs.meta.forEach(f => f({...(cache.meta.get('info') || {})})) : subs[c].forEach(f => f([...cache[c]], false));
+  const send = m => { if (open) ws.send(JSON.stringify(m)); else queue.push(m); };
+  const req = m => new Promise((res, rej) => { m.rid = ++seq; pend.set(m.rid, {res, rej}); send(m); });
+  const local = (c, id, d) => { if (d === null) cache[c].delete(id); else cache[c].set(id, d); emitCol(c); };
+  function connectWs() {
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?town=${encodeURIComponent(cid)}&uid=${encodeURIComponent(uid)}&key=${encodeURIComponent(SKEY)}`);
+    ws.onopen = () => {
+      open = true; retry = 500;
+      if (Object.keys(mine).length) ws.send(JSON.stringify({t:'pres', data:mine}));
+      const q = queue; queue = []; q.forEach(m => ws.send(JSON.stringify(m)));
+    };
+    ws.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.t === 'snap') { COLS.forEach(c => cache[c].clear()); for (const [c, id, d] of m.docs) if (cache[c]) cache[c].set(id, d); me = m.peer; if (S.offline) { S.offline = false; showBanner(); } COLS.forEach(emitCol); }
+      else if (m.t === 'put' && cache[m.col]) { cache[m.col].set(m.id, m.data); emitCol(m.col); }
+      else if (m.t === 'del' && cache[m.col]) { cache[m.col].delete(m.id); emitCol(m.col); }
+      else if (m.t === 'ack') { const p = pend.get(m.rid); if (p) { pend.delete(m.rid); m.ok ? p.res() : p.rej({code:m.code || 'unavailable'}); } }
+      else if (m.t === 'peers') { peers = m.peers.map(p => ({...p, isMe:p.peer === me})); peerH.forEach(f => f({peers})); }
+      else if (m.t === 'ev') (evH[m.topic] || []).forEach(f => f({...m, isMe:m.peer === me}));
+    };
+    ws.onclose = () => {
+      const was = open; open = false; if (closed) return;
+      if (was || S.ready) { S.offline = true; showBanner(); }
+      setTimeout(connectWs, retry); retry = Math.min(retry * 2, 10000);
+    };
+  }
+  connectWs();
+  return {
+    store: {
+      watch(c, cb) { subs[c].push(cb); return () => { subs[c] = subs[c].filter(f => f !== cb); }; },
+      watchMeta(cb) { subs.meta.push(cb); return () => { subs.meta = subs.meta.filter(f => f !== cb); }; },
+      set(c, id, d) { local(c, id, JSON.parse(JSON.stringify(d))); return req({t:'set', col:c, id, data:d}); },
+      update(c, id, d) { const o = cache[c].get(id); if (o) local(c, id, {...o, ...d}); return req({t:'upd', col:c, id, data:d}); },
+      del(c, id) { local(c, id, null); return req({t:'del', col:c, id}); },
+      setMeta(d) { local('meta', 'info', {...d}); return req({t:'set', col:'meta', id:'info', data:d}); },
+      close() { closed = true; try { ws.close(); } catch (e) {} },
+    },
+    room: {
+      async presence(p) { mine = {...mine, ...p}; if (open) ws.send(JSON.stringify({t:'pres', data:mine})); },
+      onPeers(f) { peerH.push(f); setTimeout(() => f({peers})); return () => {}; },
+      peers: () => peers,
+      async emit(topic, data) { if (!open) throw {code:'unavailable'}; ws.send(JSON.stringify({t:'emit', topic, data:data || {}})); },
+      on(topic, f) { (evH[topic] = evH[topic] || []).push(f); return () => {}; },
+      async leave() {},
+    },
+  };
+}
+
 let CAP = null;
 async function caps() {
   if (CAP) return CAP;
@@ -1396,6 +1480,13 @@ async function caps() {
   let uid = null, canWrite = true;
   if (db && user) { try { uid = await user.id(); } catch (e) {} try { const c = await user.can('data.write'); if (c === false) canWrite = false; } catch (e) {} }
   const cloud = !!(db && uid);
+  if (!cloud && window.TTT_SERVER) {
+    let id = null; try { id = localStorage.getItem('ttt-uid'); } catch (e) {}
+    if (!id || !/^[A-Za-z0-9_.~:@+-]{1,64}$/.test(id)) { id = 'u' + rid(); try { localStorage.setItem('ttt-uid', id); } catch (e) {} }
+    await serverGate();
+    CAP = {db:null, user:null, room:null, uid:id, canWrite:true, server:true};
+    return CAP;
+  }
   if (!uid) { try { uid = sessionStorage.getItem('ttt-uid'); } catch (e) {} if (!uid) { uid = 'p' + rid(); try { sessionStorage.setItem('ttt-uid', uid); } catch (e) {} } }
   CAP = {db: cloud ? db : null, user, room, uid, canWrite: cloud ? canWrite : true};
   return CAP;
@@ -1409,8 +1500,9 @@ async function connect(cid) {
   objs.forEach(o => scene.remove(o.mesh)); objs.clear();
   Object.assign(S, {cid, uid:c.uid, user:c.user, canWrite:c.canWrite, tiles:new Map(), players:new Map(), gifts:new Map(), meta:{name:''},
     claims:new Map(), unlocks:new Map(), me:{banked:{c:0,w:0,s:0,j:0}, lastSeen:0, joined:0, sparks:0, stars:0, best:0, tk:TK_MAX, tkAt:0, runs:0}, meLoaded:false, prevSeen:0, ready:false, ready3:{tiles:false, players:false, gifts:false}, peers:[], lvl:-1, hide:null, seenGift:new Map(), room:null, slow:false});
-  S.mode = c.db ? 'cloud' : 'local';
-  S.store = c.db ? cloudStore(c.db, cid) : localStore(cid);
+  S.mode = c.db ? 'cloud' : c.server ? 'server' : 'local';
+  let link = null; if (c.server) { link = serverLink(cid, c.uid); try { S.me.name = localStorage.getItem('ttt-name') || ''; } catch (e) {} }
+  S.store = c.db ? cloudStore(c.db, cid) : link ? link.store : localStore(cid);
   TER = makeTerrain(cid); buildTerrain(); syncTiles();
   cam.tx = N/2; cam.tz = N/2; updCam();
   showBanner();
@@ -1422,7 +1514,7 @@ async function connect(cid) {
   S.unsubs.push(S.store.watch('claims', l => ingestClaims(l), err));
   S.unsubs.push(S.store.watch('unlocks', l => ingestUnlocks(l), err));
   S.unsubs.push(S.store.watchMeta(m => { S.meta = {name:String((m && m.name) || '').slice(0, 32)}; $('#cityName').textContent = S.meta.name || 'Our Little Town'; refresh(); }, err));
-  try { S.room = c.db && c.room ? await c.room.join('town-' + cid) : (!c.db ? localRoom(cid, c.uid) : null); } catch (e) { S.room = null; }
+  try { S.room = link ? link.room : c.db && c.room ? await c.room.join('town-' + cid) : (!c.db ? localRoom(cid, c.uid) : null); } catch (e) { S.room = null; }
   if (S.room) {
     S.unsubs.push(S.room.onPeers(onPeers, () => {}));
     S.unsubs.push(S.room.on('wave', m => { if (m.isMe) return; const pm = peerMarks.get(m.peer); toast(`${nm(m.by)} waves hello`); if (pm) float(pm.x, pm.y, ICON.j + ICON.j + ICON.j, 2200, 1.2); else confetti(); }, () => {}));

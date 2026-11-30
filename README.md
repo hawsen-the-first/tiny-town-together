@@ -2,10 +2,40 @@
 
 A mobile-first co-op 3D city builder (three.js r128) for two or more people building one town. You build together live, resources keep growing while you're away, you hide surprises for each other, you play a match-3 to earn blueprints for special buildings, and villagers give you shared goals.
 
+## Self-hosting (homelab)
+
+One container serves the game and syncs everyone in real time over WebSockets. Towns are stored in SQLite on a Docker volume.
+
+```bash
+docker compose up -d --build
+```
+
+Then open `http://<homelab-ip>:8080`. Each device is asked for a name once, and everyone on that address builds the same town. Use `#t-<code>` town codes for separate towns.
+
+- **Access key (optional):** run `ACCESS_KEY=something docker compose up -d`, or put `ACCESS_KEY=...` in a `.env` file next to `compose.yaml`. Each device asks for the key once.
+- **HTTPS for installing the app:** browsers only allow "Install app" and offline play over HTTPS (plain http works for playing). Put it behind your reverse proxy, which handles WebSockets automatically. For example, with Caddy:
+  ```
+  town.home.example {
+    reverse_proxy tiny-town:8080
+  }
+  ```
+  Or run `tailscale serve --bg 8080` on the host to get an HTTPS URL on your tailnet.
+- **Backup:** `GET /api/export?town=home&key=...` downloads a town as JSON. You can also copy the SQLite files from the volume: `docker cp tiny-town:/data ./backup`.
+- **Update:** `git pull && docker compose up -d --build`. Data stays in the `town-data` volume.
+- **Health:** `/healthz`, which the container's own healthcheck also uses.
+
+Without Docker: `cd server && npm ci && PUBLIC_DIR=../dist node server.js` (needs Node 22.13+).
+
+**Server rules:** each player can write only their own ledger, documents are capped at 64 KB and towns at 5,000 documents, and each connection is rate-limited. The server doesn't enforce game rules, so it's meant for people you trust, like everything else on a homelab.
+
 ## Files
 - `index.html`: the whole game. It runs as a claude.ai artifact with the `db`, `user` and `room` capabilities, which gives it real multiplayer.
 - `build-pwa.py`: builds `dist/`, an installable PWA (manifest, service worker, icons). The PWA saves on the device; there's no Claude runtime, so it runs solo.
 - `assets/icon.svg`: the app icon source.
+- `server/server.js`: the self-hosted sync server (Node, built-in SQLite, `ws`).
+- `Dockerfile`, `compose.yaml`: the container setup.
+
+When the page is served by `server.js`, the server sets `window.TTT_SERVER`, and the game syncs through `/ws`. On any other static host it runs solo.
 
 After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist/` are rendered from the SVG.
 

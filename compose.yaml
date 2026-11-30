@@ -1,0 +1,16 @@
+services:
+  tiny-town:
+    build: .
+    image: tiny-town-together:latest
+    container_name: tiny-town
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Optional: require a key to join (players are asked once per device).
+      ACCESS_KEY: ${ACCESS_KEY:-}
+    volumes:
+      - town-data:/data
+
+volumes:
+  town-data:
