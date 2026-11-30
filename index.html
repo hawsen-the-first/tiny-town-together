@@ -294,6 +294,8 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
         <div id="feed"></div>
         <h3>Keepsakes album</h3>
         <div id="album"></div>
+        <h3>Sounds</h3>
+        <div class="rowb"><button class="btn alt" id="sndBtn"></button></div>
         <h3>Play together</h3>
         <p class="hint" id="inviteHint">Everyone who opens this page builds the <b>same town</b>, live. To invite your partner, share this page with them as a <b>Contributor</b>. Buildings keep producing while you're both away.</p>
         <p class="hint">Town code: <b id="code"></b>. You can also start a separate town, or join one by its code.</p>
@@ -382,6 +384,7 @@ const B = {
   observatory:{n:'Observatory', cost:{c:90,s:70}, rate:{j:5,c:3}, pNeed:1, road:1, cat:'special', secret:'observatory'},
   nightmarket:{n:'Night Market', cost:{c:60,w:40}, rate:{c:12,j:2}, jobs:3, road:1, cat:'work', secret:'market'},
   circle:   {n:'Stone Circle', cost:{}, rate:{j:10,c:4}, cat:'special', secret:'stones'},
+  belltower:{n:'Bell Tower', cost:{c:120,s:90}, rate:{j:8,c:4}, road:1, cat:'special', secret:'bell'},
   lot:      {n:'Cleared lot', cost:{}, rate:{}, lv:0},
   k_flowers:{n:'Flower bed', cost:{}, rate:{j:1}, keep:1},
   k_gnome:  {n:'Garden gnome', cost:{}, rate:{j:1}, keep:1},
@@ -391,7 +394,7 @@ const B = {
   k_snowman:{n:'Snowman', cost:{}, rate:{j:1}, keep:1},
 };
 const SPECIALS = ['windmill','bakery','lighthouse','ferris','castle'];
-const ORDER = ['road','street','lookout','busstop','tramstop','rail','station','house','apartment','lumber','quarry','shop','workshop','docks','mine','orchard','well','pump','watertower','turbine','watermill','coalplant','park','tree','lantern','fountain','tower', 'bench2', ...SPECIALS, 'shrine', 'observatory', 'apiary', 'nightmarket'];
+const ORDER = ['road','street','lookout','busstop','tramstop','rail','station','house','apartment','lumber','quarry','shop','workshop','docks','mine','orchard','well','pump','watertower','turbine','watermill','coalplant','park','tree','lantern','fountain','tower', 'bench2', ...SPECIALS, 'shrine', 'observatory', 'apiary', 'nightmarket', 'belltower'];
 // Secret recipes: found by arranging the town just so. Hints come from exploring, puzzle stars and messages in bottles.
 const RECIPES = [
   {id:'shrine', n:'Grove Shrine', hint:'Where water is ringed by green on every side, something sacred stirs.', how:'a fountain with a park on all four sides'},
@@ -531,7 +534,7 @@ const S = {
   tab: 'build', tool: null, hide: null, hideKeep: 'k_flowers', peers: [], lvl: -1,
   unsubs: [], pendingDemo: null, seenGift: new Map(),
 };
-let TER = [], WT = new Map();
+let TER = [], WT = new Map(), BELL = null;
 const terr = (x, y) => (x >= 0 && y >= 0 && x < N && y < N) ? ((TER[y] && TER[y][x]) || 'g') : (x < WMIN || y < WMIN || x > WMAX || y > WMAX) ? 'o' : (WT.get(x + '_' + y) || 'g');
 const inGrid = (x, y) => x >= WMIN && y >= WMIN && x <= WMAX && y <= WMAX;
 const vOf = (x, y) => hashStr(S.cid + ':' + x + ',' + y) % 4;
@@ -567,7 +570,7 @@ function makeTerrain(cid) {
 }
 // The wider world around the original clearing: four landscapes in a random order per town.
 function genWorld(cid) {
-  WT = new Map(); LANDN.clear();
+  WT = new Map(); LANDN.clear(); const marshW = [];
   const r = rng(hashStr('world:' + cid)), seed = hashStr(cid) % 997;
   const sides = ['highland', 'marsh', 'coast', 'wild']; for (let i = 3; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [sides[i], sides[j]] = [sides[j], sides[i]]; }
   const h1 = (x, y, s) => { const v = Math.sin(x * 12.9898 + y * 78.233 + s * 37.719) * 43758.5453; return v - Math.floor(v); };
@@ -587,7 +590,11 @@ function genWorld(cid) {
     else t = n1 > .42 ? 'f' : n3 > .85 ? 'f' : 'g';
     if (edge <= (n2 > .55 ? 2 : 1)) t = 'o';
     WT.set(x + '_' + y, t);
+    if (biome === 'marsh' && t === 'w') marshW.push([x, y]);
   }
+  // the sunken bell: under the stillest, deepest part of a marsh lake (if this town has one)
+  BELL = null; let bestN = 2;
+  for (const [x, y] of marshW) { const n = D4.filter(([a, b]) => WT.get((x + a) + '_' + (y + b)) === 'w').length + [[1, 1], [1, -1], [-1, 1], [-1, -1]].filter(([a, b]) => WT.get((x + a) + '_' + (y + b)) === 'w').length; if (n > bestN) { bestN = n; BELL = [x, y]; } }
   // the river keeps going beyond the clearing, north and south, until it meets the sea
   for (const [row, dir] of [[0, -1], [N - 1, 1]]) {
     let rx = TER[row].findIndex(c => c === 'w'); if (rx < 0) continue;
@@ -755,6 +762,7 @@ function totals(t) {
   for (const tile of S.tiles.values()) { const d = B[tile.t]; if (!d) continue; for (const k of RES) r[k] -= d.cost[k] || 0; if (tile.clr) r.w += 3; }
   r.j -= GIFT_COST * S.gifts.size;
   if (S.discoveries.has('stones')) { r.c += 150; r.j += 30; }
+  if (S.discoveries.has('bell')) { r.c += 100; r.j += 20; }
   for (const f of S.finds.values()) { const g = BOTTLE_GIFT[f.kind]; if (g) for (const k in g) r[k] += g[k]; }
   for (const e of S.exps.values()) { r.c -= 20 + (e.rush ? 40 : 0); r.w -= 10; }
   for (const id of S.claims.keys()) { const c = CLAIM[id]; if (c) for (const k of RES) r[k] += (c.r[k] || 0) - ((c.give && c.give[k]) || 0); }
@@ -779,7 +787,7 @@ function mutate(changes, refund) {
   });
 }
 function sparks() {
-  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0) + [...S.finds.values()].filter(f => f.kind === 'sparks').length * 3;
+  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0) + (S.discoveries.has('bell') ? 6 : 0) + [...S.finds.values()].filter(f => f.kind === 'sparks').length * 3;
   for (const [id, p] of S.players) if (id !== S.uid) n += p.sparks;
   for (const id of S.claims.keys()) n += (CLAIM[id] && CLAIM[id].r.sp) || 0;
   for (const id of S.unlocks.keys()) n -= B[id].bp;
@@ -1116,6 +1124,11 @@ Object.assign(BUILD, {
     for (let i = 0; i < 3; i++) { const x = -.28 + i * .28; m.box(.22, .14, .22, '#c9a57a', x, .02, 0).prism(.26, .12, .26, cols[i], x, .26, 0, {ry:Math.PI / 2}).box(.02, .26, .02, '#5a3520', x - .11, 0, .11).box(.02, .26, .02, '#5a3520', x + .11, 0, .11); }
     for (let i = 0; i < 7; i++) m.ball(.025, i % 2 ? '#ffe48a' : '#ff9ab8', -.38 + i * .127, .42 - Math.abs(i - 3) * .02, .2);
     return m.geo();
+  },
+  belltower() {
+    const m = M().box(.5, .9, .5, '#d9d2c4', 0, 0, 0).box(.56, .06, .56, '#b7ad9b', 0, .9, 0);
+    for (const [x, z, r] of [[0, .25, 0], [.25, 0, Math.PI / 2], [0, -.25, 0], [-.25, 0, Math.PI / 2]]) m.box(.22, .3, .02, '#3a4250', x, .5, z, {ry:r});
+    return m.cone(.36, .42, '#3c6fb5', 0, .96, 0, {seg:4, ry:Math.PI / 4}).cone(.1, .14, '#e3b23c', 0, .52, 0, {seg:12}).ball(.025, '#a07818', 0, .5, 0).box(.14, .24, .02, '#5a3520', 0, 0, .255).geo();
   },
   circle() {
     const m = M().box(.96, .02, .96, '#9bc96f', 0, 0, 0);
@@ -1632,6 +1645,7 @@ function inspect(x, y) {
   const id = x + '_' + y, t = S.tiles.get(id);
   setSel(x, y, '#ffffff');
   if (!t && terr(x, y) === 'x') return stonesSheet();
+  if (nearBell(x, y) && !S.discoveries.has('bell') && (!t || (B[t.t].roadlike && terr(x, y) === 'w'))) return bellSheet(x, y, t);
   if (!t) { const tr = terr(x, y); return toast({w:'Water. Lanes, streets and railways can bridge it.', f:'Wild trees. Build here to clear them for +3 wood.', h:'A windy hilltop. Turbines run twice as strong up here.', r:'Bare rock. Only a mine can work it.', m:'Marsh. Only lanes, parks and trees will hold.', b:'Sandy beach.', x:'Mossy carved stones. Who put them here, and why?'}[tr] || 'Open grass, ready to build on.'); }
   const d = B[t.t], st = (ENG.cur && ENG.cur.info.get(id)) || {}, pct = v => Math.round(v * 100) + '%';
   const now_ = RES.filter(k => d.rate[k]).map(k => `${ICON[k]}${(d.rate[k] * (st.mult ?? 1)).toFixed(1).replace('.0', '')}`).join(' ');
@@ -1730,15 +1744,15 @@ function checkRecipes() {
   }
 }
 function celebrateDiscovery(r, by) {
-  confetti(); const sec = Object.keys(B).find(k => B[k].secret === r.id);
+  confetti(); sound('discover'); const sec = Object.keys(B).find(k => B[k].secret === r.id);
   modal(`<img alt="" src="${THUMB[sec] || ''}"><h2>A discovery!</h2><p>${by === S.uid ? 'You' : esc(nm(by))} found the secret of the <b>${esc(r.n)}</b>: ${esc(r.how)}.</p><blockquote>“${esc(r.hint)}”</blockquote><p class="hint">It's in the Almanac, and you can now build it.</p><button class="btn" id="mclose">Wonderful</button>`);
   $('#mclose').onclick = closeModal; tick(); refresh();
 }
 function ingestDiscoveries(list) {
   const before = S.discoveries, m = new Map();
-  for (const [id, d] of list) if (RECIPES.some(r => r.id === id) || id === 'stones') m.set(id, {by:String((d && d.by) || ''), at:num(d && d.at)});
+  for (const [id, d] of list) if (RECIPES.some(r => r.id === id) || id === 'stones' || id === 'bell') m.set(id, {by:String((d && d.by) || ''), at:num(d && d.at)});
   S.discoveries = m;
-  if (S.ready) for (const [id, d] of m) if (!before.has(id) && d.by !== S.uid) { const r = RECIPES.find(x => x.id === id); if (r) celebrateDiscovery(r, d.by); else if (id === 'stones') celebrateStones(d.by); }
+  if (S.ready) for (const [id, d] of m) if (!before.has(id) && d.by !== S.uid) { const r = RECIPES.find(x => x.id === id); if (r) celebrateDiscovery(r, d.by); else if (id === 'stones') celebrateStones(d.by); else if (id === 'bell') celebrateBell(d.by); }
   syncGlows();
   resolveNames([...m.values()].map(d => d.by)); refresh();
 }
@@ -1797,7 +1811,7 @@ function bottleText(f) {
   return {title:'A note', body:`<blockquote>“${esc(note)}”</blockquote><div class="rw" style="justify-content:center;margin:0">${ICON.j}+15</div>`};
 }
 function showBottle(f, mine) {
-  const t = bottleText(f); if (mine) confetti();
+  const t = bottleText(f); if (mine) { confetti(); sound('bottle'); }
   modal(`<h2>${mine ? 'A message in a bottle' : esc(nm(f.by)) + ' found a bottle'}</h2><p><b>${t.title}.</b> ${t.body}</p><p class="hint">Another bottle will wash up tomorrow, somewhere along the water.</p><button class="btn" id="mclose">Lovely</button>`);
   $('#mclose').onclick = closeModal;
 }
@@ -1837,18 +1851,62 @@ function wakeStones() {
   closeSheet(); celebrateStones(S.uid);
 }
 function celebrateStones(by) {
-  confetti(); syncGlows();
+  confetti(); syncGlows(); sound('stones');
   modal(`<img alt="" src="${THUMB.circle}"><h2>The stones wake!</h2><p>${by === S.uid ? 'As you touch the last stone' : esc(nm(by)) + ' touched the last stone, and'}, the spirals flare blue and the circle hums a low note you feel more than hear.</p>
     <p>Someone has been waiting a long time for this. A hooded traveller is walking up the lane…</p><div class="rw" style="justify-content:center;margin:0 0 14px">${ICON.c}+150 ${ICON.j}+30 ${ICON.sp}+8 sparks</div><button class="btn" id="mclose">Who are you?</button>`);
   $('#mclose').onclick = closeModal; refresh();
 }
 function renderMysteries() {
-  const box = $('#mysteries'), woke = S.discoveries.get('stones');
-  if (woke) { box.innerHTML = `<div class="item"><img alt="" src="${THUMB.circle}"><div><span class="who">The Old Stones · solved</span><q>Woken by ${esc(nm(woke.by))}. The Wanderer has arrived with questions of their own.</q></div><span class="when">${ago(woke.at)}</span></div>`; return; }
-  if (!stonesFound()) { box.innerHTML = `<div class="item" style="grid-template-columns:36px 1fr"><b class="d" style="font-size:22px;text-align:center;color:#c9b285">?</b><div><span class="who">A rumour</span><q>Scouts swap stories of carved stones somewhere deep in the wild forest. Nobody has seen them yet.</q></div></div>`; return; }
-  const lit = ruinTiles().filter(flameBy).length, halves = myHalves();
-  box.innerHTML = `<div class="item" style="grid-template-columns:36px 1fr"><b class="d" style="font-size:22px;text-align:center;color:#1f6fd0">✦</b><div><span class="who">The Old Stones</span><q>${halves.map(h => '“' + RIDDLE[h] + '”').join(' ')}${halves.length === 1 ? ' Your partner holds the rest of the riddle.' : ''}${lit ? ` ${lit} of ${ruinTiles().length} stones have a flame beside them.` : ''} Tap the stones on the map to look closer.</q></div></div>`;
+  const card = (icon, col, title, text, when) => `<div class="item" style="grid-template-columns:36px 1fr${when ? ' auto' : ''}"><b class="d" style="font-size:22px;text-align:center;color:${col}">${icon}</b><div><span class="who">${title}</span><q>${text}</q></div>${when ? `<span class="when">${when}</span>` : ''}</div>`;
+  const out = [], woke = S.discoveries.get('stones'), rung = S.discoveries.get('bell');
+  if (woke) out.push(card('✦', '#1f6fd0', 'The Old Stones · solved', `Woken by ${esc(nm(woke.by))}. The Wanderer has arrived with questions of their own.`, ago(woke.at)));
+  else if (!stonesFound()) out.push(card('?', '#c9b285', 'A rumour', 'Scouts swap stories of carved stones somewhere deep in the wild forest. Nobody has seen them yet.'));
+  else { const lit = ruinTiles().filter(flameBy).length, h = myHalves(); out.push(card('✦', '#1f6fd0', 'The Old Stones', `${h.map(x => '“' + RIDDLE[x] + '”').join(' ')}${h.length === 1 ? ' Your partner holds the rest of the riddle.' : ''}${lit ? ` ${lit} of ${ruinTiles().length} stones have a flame beside them.` : ''} Tap the stones on the map to look closer.`)); }
+  if (BELL) {
+    if (rung) out.push(card('♪', '#b8860b', 'The Sunken Bell · solved', `${esc(nm(rung.by))} heard it ring at first light. You can build a Bell Tower now.`, ago(rung.at)));
+    else if (!revealed(...BELL)) out.push(card('?', '#c9b285', 'A rumour', 'Marsh folk say that on still mornings, a bell rings somewhere under the water.'));
+    else { const h = myHalves(); out.push(card('♪', '#b8860b', 'The Sunken Bell', `${h.map(x => '“' + BELLRIDDLE[x] + '”').join(' ')}${h.length === 1 ? ' Your partner knows the rest.' : ''}`)); }
+  }
+  $('#mysteries').innerHTML = out.join('');
 }
+// ---------- mystery: the Sunken Bell (first light, from a bridge over the marsh lake) ----------
+const BELLRIDDLE = {A:'A bell sank with the old chapel, somewhere beneath the stillest lake.', B:'It rings only at first light, for whoever stands on a bridge above it.'};
+const isDawn = () => { const h = hourNow(); return h >= 5 && h < 8; };
+const nearBell = (x, y) => !!BELL && Math.max(Math.abs(x - BELL[0]), Math.abs(y - BELL[1])) <= 2;
+function bellSheet(x, y, t) {
+  const onBridge = t && B[t.t].roadlike && terr(x, y) === 'w', sh = $('#sheet');
+  if (!onBridge) return toast('The water here is very still, and very deep.');
+  sh.innerHTML = `<div class="top"><img alt="" src="${THUMB.belltower}"><div><h3 style="margin:0">A bridge over still water</h3><div class="hint" style="margin:0">The lake is glassy and silent</div></div><button class="x" id="shx" aria-label="Close">×</button></div>
+    <p class="say">You stand in the middle of the bridge and look down into the dark water.</p><div class="rowb" style="margin:0"><button class="btn${isDawn() ? '' : ' alt'}" id="listen">Listen</button></div>`;
+  sh.hidden = false; placeFloating(); $('#shx').onclick = closeSheet;
+  $('#listen').onclick = () => {
+    closeSheet(); if (!isDawn()) return toast(hourNow() >= 20 || hourNow() < 5 ? 'Only frogs, and the lap of water in the dark.' : 'Only the wind, and the lap of water.');
+    if (!S.canWrite || S.discoveries.has('bell')) return;
+    const doc = {by:S.uid, at:now()}; S.discoveries.set('bell', doc); write('discoveries', 'bell', doc).catch(writeFail); celebrateBell(S.uid); refresh();
+  };
+}
+function celebrateBell(by) {
+  confetti(); sound('bell');
+  modal(`<img alt="" src="${THUMB.belltower}"><h2>The bell rings!</h2><p>${by === S.uid ? 'As the first light touches the water' : 'At first light, ' + esc(nm(by)) + ' was on the bridge when'}, a deep, clear note rolls up from under the lake, then another, and the whole marsh goes quiet to listen.</p>
+    <div class="rw" style="justify-content:center;margin:0 0 14px">${ICON.c}+100 ${ICON.j}+20 ${ICON.sp}+6 sparks · Bell Tower unlocked</div><button class="btn" id="mclose">Beautiful</button>`);
+  $('#mclose').onclick = closeModal; refresh();
+}
+// ---------- little sounds for the magical moments (synthesised, no files) ----------
+let AC = null, muted = false; try { muted = localStorage.getItem('ttt-mute') === '1'; } catch (e) {}
+function sound(kind) {
+  if (muted) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t0 = AC.currentTime, out = AC.createGain(); out.gain.value = .18; out.connect(AC.destination);
+    const tone = (f, at, dur, type = 'sine', vol = 1) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(vol, t0 + at + .02); g.gain.exponentialRampToValueAtTime(.001, t0 + at + dur); o.connect(g); g.connect(out); o.start(t0 + at); o.stop(t0 + at + dur + .05); };
+    if (kind === 'bell') for (const [f, v] of [[196, 1], [392, .5], [470, .35], [784, .2]]) { tone(f, 0, 4, 'sine', v); tone(f, 2.2, 3.5, 'sine', v * .6); }
+    else if (kind === 'stones') { tone(98, 0, 3.5, 'triangle', .8); tone(147, .3, 3.2, 'sine', .5); tone(196, .6, 3, 'sine', .3); }
+    else if (kind === 'discover') [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .09, .6, 'triangle', .6));
+    else if (kind === 'bottle') { tone(880, 0, .12, 'square', .2); [659, 784, 988].forEach((f, i) => tone(f, .12 + i * .08, .5, 'sine', .5)); }
+  } catch (e) {}
+}
+function renderSoundBtn() { const b = $('#sndBtn'); if (b) b.textContent = muted ? 'Sound effects: off' : 'Sound effects: on'; }
+$('#sndBtn').onclick = () => { muted = !muted; try { localStorage.setItem('ttt-mute', muted ? '1' : '0'); } catch (e) {} renderSoundBtn(); if (!muted) sound('discover'); };
+renderSoundBtn();
 
 // ---------- the council ----------
 const decided = (m, c) => S.decisions.has(m) && S.decisions.get(m).c === c;
