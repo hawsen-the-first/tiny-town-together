@@ -1783,7 +1783,13 @@ $('#cityBtn').onclick = () => setTab('town');
 $('#banner').onclick = () => { if (S.mode === 'local') { $('#banner').hidden = true; S.bannerSeen = true; requestAnimationFrame(layout); } };
 $('#tname').addEventListener('change', e => { const n = e.target.value.trim().slice(0, 32); if (!S.canWrite) return; S.meta.name = n; $('#cityName').textContent = n || 'Our Little Town'; S.store.setMeta({...S.meta, name:n}).catch(writeFail); });
 $('#tname').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
-$('#mename').addEventListener('change', e => { const n = e.target.value.trim().slice(0, 20); if (!n) return; S.me.name = n; try { localStorage.setItem('ttt-name', n); } catch (x) {} saveMe(); refresh(); });
+$('#mename').addEventListener('change', async e => {
+  const n = e.target.value.trim().slice(0, 20); if (!n || n === S.me.name) { e.target.value = S.me.name || ''; return; }
+  const r = await serverLogin(n, S.uid, false);
+  if (!r) { e.target.value = S.me.name || ''; return toast("Can't reach the town server to change your name right now"); }
+  if (!r.ok) { e.target.value = S.me.name || ''; return toast(r.taken ? `“${r.name}” belongs to another player` : (r.error || 'That name didn\'t work')); }
+  S.me.name = r.name; e.target.value = r.name; try { localStorage.setItem('ttt-name', r.name); } catch (x) {} saveMe(); refresh(); toast(`You're now ${r.name}`);
+});
 $('#mename').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 $('#joinGo').onclick = () => { const c = $('#joinCode').value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24); if (c) location.hash = c === 'home' ? '' : 't-' + c.replace(/^t-/, ''); };
 $('#newTown').onclick = () => { location.hash = 't-' + Math.random().toString(36).slice(2, 8); };
@@ -2049,16 +2055,40 @@ function askText(title, body, ph, type) {
     $('#askF').onsubmit = e => { e.preventDefault(); const v = i.value.trim(); if (v) { closeModal(); res(v); } };
   });
 }
+function askChoice(title, body, yes, no) {
+  return new Promise(res => {
+    modal(`<h2>${title}</h2><p>${body}</p><div class="rowb" style="justify-content:center;margin:0"><button class="btn" id="chY">${yes}</button><button class="btn alt" id="chN">${no}</button></div>`);
+    $('#chY').onclick = () => { closeModal(); res(true); }; $('#chN').onclick = () => { closeModal(); res(false); };
+  });
+}
+async function serverLogin(name, uid, takeover) {
+  try { const r = await fetch('/api/login', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({name, uid, takeover, key:SKEY}), cache:'no-store'}); return r.ok ? await r.json() : null; } catch (e) { return null; }
+}
+// Players are known by name on a self-hosted server: the same name on any device is the same player.
 async function serverGate() {
   for (let tries = 0; ; tries++) {
     let r = null; try { r = await fetch('/api/hello?key=' + encodeURIComponent(SKEY), {cache:'no-store'}); } catch (e) {}
-    if (!r) break; // offline: carry on, the socket keeps retrying
-    if (r.ok) break;
+    if (!r || r.ok) break; // offline: carry on, the socket keeps retrying
     SKEY = await askText(tries ? 'That key didn\'t work' : 'Town key', 'This town server asks for a key. Whoever set it up can tell you.', 'Key', 'password');
     try { localStorage.setItem('ttt-key', SKEY); } catch (e) {}
   }
-  let name = ''; try { name = localStorage.getItem('ttt-name') || ''; } catch (e) {}
-  if (!name) { name = (await askText('What should we call you?', 'Your partner sees this name on your cursor and in the town feed.', 'Your name')).slice(0, 20); try { localStorage.setItem('ttt-name', name); } catch (e) {} }
+  let uid = '', name = '', note = '';
+  try { uid = localStorage.getItem('ttt-uid') || ''; name = localStorage.getItem('ttt-name') || ''; } catch (e) {}
+  if (!/^[A-Za-z0-9_.~:@+-]{1,64}$/.test(uid)) uid = 'u' + rid();
+  for (;;) {
+    if (!name) name = (await askText('What should we call you?', note || 'Use the same name on any device and you carry on as the same player.', 'Your name')).slice(0, 20);
+    const r = await serverLogin(name, uid, false);
+    if (!r) break; // server unreachable: keep this device's identity for now
+    if (r.ok) { uid = r.uid; name = r.name; break; }
+    if (r.taken) {
+      const me = await askChoice(`“${esc(r.name)}” already plays here`, `Is that you on another device? You'll carry on as ${esc(r.name)}, with their votes, winnings and tickets. If it's someone else, pick a different name.`, 'Yes, that\'s me', 'Pick another name');
+      if (me) { const t = await serverLogin(name, uid, true); if (t && t.ok) { uid = t.uid; name = t.name; break; } }
+      name = ''; note = 'Pick a name nobody else here is using.'; continue;
+    }
+    name = ''; note = r.error || 'That name didn\'t work. Try another.';
+  }
+  try { localStorage.setItem('ttt-uid', uid); localStorage.setItem('ttt-name', name); } catch (e) {}
+  return uid;
 }
 function serverLink(cid, uid) {
   const COLS = ['tiles','players','gifts','claims','unlocks','votes','decisions','expeditions','meta'];
@@ -2122,9 +2152,7 @@ async function caps() {
   if (db && user) { try { uid = await user.id(); } catch (e) {} try { const c = await user.can('data.write'); if (c === false) canWrite = false; } catch (e) {} }
   const cloud = !!(db && uid);
   if (!cloud && window.TTT_SERVER) {
-    let id = null; try { id = localStorage.getItem('ttt-uid'); } catch (e) {}
-    if (!id || !/^[A-Za-z0-9_.~:@+-]{1,64}$/.test(id)) { id = 'u' + rid(); try { localStorage.setItem('ttt-uid', id); } catch (e) {} }
-    await serverGate();
+    const id = await serverGate();
     CAP = {db:null, user:null, room:null, uid:id, canWrite:true, server:true};
     return CAP;
   }

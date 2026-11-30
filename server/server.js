@@ -18,13 +18,20 @@ const MAX_DOC = 64 * 1024;
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const db = new DatabaseSync(path.join(DATA_DIR, 'town.db'));
 db.exec(`PRAGMA journal_mode = WAL;
-  CREATE TABLE IF NOT EXISTS docs (town TEXT NOT NULL, col TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (town, col, id));`);
+  CREATE TABLE IF NOT EXISTS docs (town TEXT NOT NULL, col TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (town, col, id));
+  CREATE TABLE IF NOT EXISTS users (namekey TEXT PRIMARY KEY, name TEXT NOT NULL, uid TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, seen INTEGER NOT NULL);`);
 const q = {
   all: db.prepare('SELECT col, id, data FROM docs WHERE town = ?'),
   get: db.prepare('SELECT data FROM docs WHERE town = ? AND col = ? AND id = ?'),
   put: db.prepare('INSERT INTO docs (town, col, id, data, updated) VALUES (?, ?, ?, ?, ?) ON CONFLICT (town, col, id) DO UPDATE SET data = excluded.data, updated = excluded.updated'),
   del: db.prepare('DELETE FROM docs WHERE town = ? AND col = ? AND id = ?'),
   count: db.prepare('SELECT COUNT(*) AS n FROM docs WHERE town = ?'),
+  userByName: db.prepare('SELECT * FROM users WHERE namekey = ?'),
+  userByUid: db.prepare('SELECT * FROM users WHERE uid = ?'),
+  userAdd: db.prepare('INSERT INTO users (namekey, name, uid, created, seen) VALUES (?, ?, ?, ?, ?)'),
+  userDropUid: db.prepare('DELETE FROM users WHERE uid = ?'),
+  userSeen: db.prepare('UPDATE users SET seen = ?, name = ? WHERE namekey = ?'),
+  orphanDocs: db.prepare("SELECT town, col, id FROM docs WHERE (col = 'players' AND id = ?) OR (col = 'votes' AND id LIKE ?)"),
   towns: db.prepare('SELECT town, COUNT(*) AS docs, MAX(updated) AS updated FROM docs GROUP BY town'),
 };
 
@@ -33,6 +40,31 @@ const TOPICS = new Set(['wave']);
 const ID_RE = /^[A-Za-z0-9_.~:@+-]{1,64}$/;
 const TOWN_RE = /^[a-z0-9-]{1,24}$/;
 const MAX_DOCS_PER_TOWN = 5000;
+
+// One player per name on this server, matched ignoring case and extra spaces.
+const nameKey = n => String(n || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+const cleanName = n => String(n || '').normalize('NFKC').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f]/g, '').trim().replace(/\s+/g, ' ').slice(0, 20);
+function login({ name, uid, takeover }) {
+  const nm = cleanName(name), k = nameKey(nm), t = Date.now();
+  if (!nm) return { ok: false, error: 'Please enter a name' };
+  if (!ID_RE.test(String(uid || ''))) return { ok: false, error: 'Bad player id' };
+  const row = q.userByName.get(k);
+  if (!row) {               // a free name: this device's player now owns it (renaming moves it)
+    q.userDropUid.run(uid); q.userAdd.run(k, nm, uid, t, t);
+    return { ok: true, uid, name: nm, created: true };
+  }
+  if (row.uid === uid) { q.userSeen.run(t, nm, k); return { ok: true, uid, name: nm }; }
+  if (!takeover) return { ok: false, taken: true, name: row.name };
+  q.userSeen.run(t, row.name, k);
+  // the identity this device leaves behind: if it never had a name, clear its council seat and votes
+  if (uid !== row.uid && !q.userByUid.get(uid)) {
+    for (const d of q.orphanDocs.all(uid, '%~' + uid)) { q.del.run(d.town, d.col, d.id); broadcast(d.town, { t: 'del', col: d.col, id: d.id }); }
+  }
+  return { ok: true, uid: row.uid, name: row.name, tookOver: true };
+}
+function readJson(req, max = 2048) {
+  return new Promise((res, rej) => { let b = ''; req.on('data', c => { b += c; if (b.length > max) { rej(new Error('too big')); req.destroy(); } }); req.on('end', () => { try { res(JSON.parse(b || '{}')); } catch (e) { rej(e); } }); req.on('error', rej); });
+}
 
 const keyOk = k => {
   if (!ACCESS_KEY) return true;
@@ -64,6 +96,13 @@ function serveStatic(req, res, pathname) {
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; }
+  if (url.pathname === '/api/login' && req.method === 'POST') {
+    readJson(req).then(body => {
+      if (!keyOk(body.key)) { res.writeHead(401, { 'content-type': 'application/json' }).end('{"ok":false}'); return; }
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(login(body)));
+    }).catch(() => { res.writeHead(400).end(); });
+    return;
+  }
   if (url.pathname === '/api/hello') {
     const ok = keyOk(url.searchParams.get('key'));
     res.writeHead(ok ? 200 : 401, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ ok, keyRequired: !!ACCESS_KEY }));

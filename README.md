@@ -10,7 +10,13 @@ One container serves the game and syncs everyone in real time over WebSockets. T
 docker compose up -d --build
 ```
 
-Then open `http://<homelab-ip>:8080`. Each device is asked for a name once, and everyone on that address builds the same town. Use `#t-<code>` town codes for separate towns.
+Then open `http://<homelab-ip>:8080`. Everyone on that address builds the same town.
+
+- **Players are known by name.** The first time a device opens the game, it asks for your name.
+  - A new name becomes yours.
+  - If the name already belongs to someone, matched ignoring capitals and spaces, the game asks whether that's you on another device. Saying yes carries on as that player, with their votes, winnings and tickets.
+  - Renaming in the Town tab can't take a name someone else already has.
+  - The server keeps the name book in its database (the `users` table). Anyone who can reach the server, and knows the key if you set one, can play as any name, so use it with people you trust. Use `#t-<code>` town codes for separate towns.
 
 - **Access key (optional):** run `ACCESS_KEY=something docker compose up -d`, or put `ACCESS_KEY=...` in a `.env` file next to `compose.yaml`. Each device asks for the key once.
 - **HTTPS for installing the app:** browsers only allow "Install app" and offline play over HTTPS (plain http works for playing). Put it behind your reverse proxy, which handles WebSockets automatically. For example, with Caddy:
