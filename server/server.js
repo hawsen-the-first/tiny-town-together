@@ -42,7 +42,7 @@ const q = {
   towns: db.prepare('SELECT town, COUNT(*) AS docs, MAX(updated) AS updated FROM docs GROUP BY town'),
 };
 
-const COLS = new Set(['tiles', 'players', 'gifts', 'claims', 'unlocks', 'votes', 'decisions', 'expeditions', 'discoveries', 'finds', 'mysteries', 'meta']);
+const COLS = new Set(['tiles', 'players', 'gifts', 'claims', 'unlocks', 'votes', 'decisions', 'expeditions', 'discoveries', 'finds', 'mysteries', 'notes', 'meta']);
 const WRITE_ONCE = new Set(['decisions', 'discoveries', 'finds', 'mysteries']); // first write stands
 const TOPICS = new Set(['wave', 'wish']);
 const ID_RE = /^[A-Za-z0-9_.~:@+-]{1,64}$/;

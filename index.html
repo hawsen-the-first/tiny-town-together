@@ -291,6 +291,8 @@ textarea:focus,input:focus{outline:none;border-color:var(--berry)}
         <div id="trade"></div>
         <h3>Mysteries</h3>
         <div id="mysteries"></div>
+        <h3>Notes</h3>
+        <div id="notesBox"></div>
         <h3>Memories</h3>
         <div id="memories"></div>
         <h3>Almanac</h3>
@@ -535,7 +537,7 @@ const lvlOf = pop => { let i = 0; LEVELS.forEach((l, j) => { if (pop >= l.p) i =
 
 // ---------- state ----------
 const S = {
-  discoveries: new Map(), finds: new Map(), myst: new Map(),
+  discoveries: new Map(), finds: new Map(), myst: new Map(), notes: new Map(),
   votes: new Map(), decisions: new Map(), exps: new Map(), open: new Set(), tabled: new Set(), cat: 'move',
   cid: 'home', uid: null, mode: 'local', store: null, room: null, user: null,
   tiles: new Map(), players: new Map(), gifts: new Map(), claims: new Map(), unlocks: new Map(), meta: {name:''}, giftSub: 'find', npcReady: new Set(),
@@ -844,9 +846,9 @@ function cloudStore(db, cid) {
 }
 function localStore(cid) {
   const key = 'ttt:' + cid; let data = null;
-  const load = () => { try { data = JSON.parse(localStorage.getItem(key)); } catch (e) {} data = data || {}; for (const c of ['tiles','players','gifts','claims','unlocks','votes','decisions','expeditions','discoveries','finds','mysteries']) data[c] = data[c] || {}; data.meta = data.meta || {}; };
+  const load = () => { try { data = JSON.parse(localStorage.getItem(key)); } catch (e) {} data = data || {}; for (const c of ['tiles','players','gifts','claims','unlocks','votes','decisions','expeditions','discoveries','finds','mysteries','notes']) data[c] = data[c] || {}; data.meta = data.meta || {}; };
   load();
-  const subs = {tiles:[], players:[], gifts:[], claims:[], unlocks:[], votes:[], decisions:[], expeditions:[], discoveries:[], finds:[], mysteries:[], meta:[]};
+  const subs = {tiles:[], players:[], gifts:[], claims:[], unlocks:[], votes:[], decisions:[], expeditions:[], discoveries:[], finds:[], mysteries:[], notes:[], meta:[]};
   let bc = null; try { bc = new BroadcastChannel(key); } catch (e) {}
   const emit = c => c === 'meta' ? subs.meta.forEach(f => f({...data.meta})) : subs[c].forEach(f => f(Object.entries(data[c]).map(([k, v]) => [k, JSON.parse(JSON.stringify(v))]), false));
   const save = c => { try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {} bc && bc.postMessage({c, v:data[c]}); emit(c); };
@@ -1374,7 +1376,7 @@ function syncTiles() {
     fresh.delete(id); objs.set(id, rec);
   }
   for (const k of dirty) buildDecor(...k.split('_').map(Number));
-  syncGiftMarks(); syncVehicles(); syncGlows(); syncBottle(); syncWreck(); if (OV.mode) buildOverlay();
+  syncGiftMarks(); syncVehicles(); syncGlows(); syncBottle(); syncWreck(); syncNoteMarks(); if (OV.mode) buildOverlay();
 }
 function syncGiftMarks() {
   const want = new Set();
@@ -1707,9 +1709,10 @@ function bulldoze(x, y) {
   if (S.pendingDemo !== id) { S.pendingDemo = id; setSel(x, y, '#e5483b'); return toast(`Tap again to clear this ${B[t.t].n.toLowerCase()} (half the cost back)`); }
   S.pendingDemo = null; sel.visible = false; demolish(id, false);
 }
-function inspect(x, y) {
+function inspect(x, y, skipNote) {
   const id = x + '_' + y, t = S.tiles.get(id);
   setSel(x, y, '#ffffff');
+  if (!skipNote) { const n = notesAt(x, y).find(n => n.by !== S.uid && !n.read); if (n) return readNote(n, x, y); }
   if (!t && terr(x, y) === 'x') return stonesSheet();
   if (WRECK && x === WRECK[0] && y === WRECK[1]) return wreckSheet();
   if (nearBell(x, y) && !S.discoveries.has('bell') && (!t || (B[t.t].roadlike && terr(x, y) === 'w'))) return bellSheet(x, y, t);
@@ -1738,10 +1741,11 @@ function inspect(x, y) {
     <div class="hint" style="margin:0">${d.keep ? 'A gift from' : 'Built by'} <b style="color:${colOf(t.by)}">${esc(nm(t.by))}</b> · ${ago(t.at)}</div></div><button class="x" id="shx" aria-label="Close">×</button></div>
     ${g && g.msg ? `<blockquote style="margin:10px 0 0;font-weight:700"></blockquote>` : ''}
     ${lines.length ? `<div class="status">${lines.map(([a, b]) => `<span><span>${a}</span><span>${b}</span></span>`).join('')}</div>` : ''}
-    ${!d.keep && t.t !== 'lot' && S.canWrite ? `<div class="rowb" style="margin:12px 0 0">${d.wear && now() >= ENG.v3 ? `<button class="btn${st.brk ? '' : ' alt'}" id="shr">${st.brk ? 'Repair' : 'Service'} · <span class="rw" style="font-size:14px">${costHTML(repairCost(t.t, st.brk ? .3 : .15))}</span></button>` : ''}${canPause ? `<button class="btn alt" id="shp">${t.off ? 'Resume' : 'Pause'}</button>` : ''}${t.t === 'lookout' ? '<button class="btn alt" id="shs">Send a scout</button>' : ''}<button class="btn alt" id="shd">Clear (½ back)</button></div>` : ''}`;
+    ${!d.keep && t.t !== 'lot' && S.canWrite ? `<div class="rowb" style="margin:12px 0 0">${d.wear && now() >= ENG.v3 ? `<button class="btn${st.brk ? '' : ' alt'}" id="shr">${st.brk ? 'Repair' : 'Service'} · <span class="rw" style="font-size:14px">${costHTML(repairCost(t.t, st.brk ? .3 : .15))}</span></button>` : ''}${canPause ? `<button class="btn alt" id="shp">${t.off ? 'Resume' : 'Pause'}</button>` : ''}${t.t === 'lookout' ? '<button class="btn alt" id="shs">Send a scout</button>' : ''}<button class="btn alt" id="shn">Leave a note</button><button class="btn alt" id="shd">Clear (½ back)</button></div>` : ''}`;
   if (g && g.msg) sh.querySelector('blockquote').textContent = '“' + g.msg + '”';
   sh.hidden = false; placeFloating();
   $('#shx').onclick = closeSheet;
+  const nb2 = $('#shn'); if (nb2) nb2.onclick = () => { closeSheet(); leaveNote(x, y); };
   const dbtn = $('#shd'); if (dbtn) dbtn.onclick = () => { closeSheet(); sel.visible = false; demolish(id, false); };
   const pb = $('#shp'); if (pb) pb.onclick = () => { closeSheet(); togglePause(id); };
   const rb = $('#shr'); if (rb) rb.onclick = () => { closeSheet(); serviceTiles([id], st.brk ? `${d.n} repaired and running again` : `${d.n} serviced. Good for another ${d.wear} days.`); };
@@ -2047,6 +2051,57 @@ function renderCaravan() {
       return `<div class="item" style="grid-template-columns:1fr auto"><div><span class="who">They give ${show(get)}</span><q>for ${show(o.give)}</q></div>${done ? `<span class="when">${done.by === S.uid ? 'You' : esc(nm(done.by))} traded</span>` : `<button class="btn${canAfford(o.give, r) ? '' : ' alt'}" data-car="${i}" style="padding:8px 12px;min-height:40px">Trade</button>`}</div>`; }).join('')}</div>`;
 }
 $('#caravan').addEventListener('click', e => { const b = e.target.closest('[data-car]'); if (b) caravanTrade(+b.dataset.car); });
+
+// ---------- notes pinned to buildings ----------
+const notesAt = (x, y) => [...S.notes.values()].filter(n => n.x === x && n.y === y).sort((a, b) => b.at - a.at);
+function leaveNote(x, y) {
+  if (!S.canWrite) return toast('This town is view only for you.');
+  const t = S.tiles.get(x + '_' + y); if (!t) return;
+  modal(`<h2>A note on the ${esc(B[t.t].n.toLowerCase())}</h2><p>Pin a little note here for your partner to find. An envelope will float over the building until they read it.</p><textarea id="noteTxt" rows="3" maxlength="140" placeholder="Meet me at the fountain at sunset?" style="width:100%;margin:0 0 12px"></textarea><div class="rowb" style="justify-content:center;margin:0"><button class="btn" id="noteOk">Pin it</button><button class="btn alt" id="mclose">Cancel</button></div>`);
+  $('#mclose').onclick = closeModal; setTimeout(() => $('#noteTxt').focus(), 50);
+  $('#noteOk').onclick = () => {
+    const text = $('#noteTxt').value.trim().slice(0, 140); if (!text) return;
+    const id = rid(), doc = {by:S.uid, at:now(), x, y, text, read:0, love:0};
+    S.notes.set(id, {...doc, id}); write('notes', id, doc).catch(writeFail); closeModal(); syncNoteMarks(); refresh(); toast('Note pinned. They\'ll see an envelope over it.');
+  };
+}
+function readNote(n, x, y) {
+  const t = S.tiles.get(x + '_' + y), sh = $('#sheet');
+  sh.innerHTML = `<div class="top" style="grid-template-columns:1fr auto"><div><h3 style="margin:0">A note from ${esc(nm(n.by))}</h3><div class="hint" style="margin:0">Pinned to the ${t ? esc(B[t.t].n.toLowerCase()) : 'spot'} · ${ago(n.at)}</div></div><button class="x" id="shx" aria-label="Close">×</button></div>
+    <p class="say" id="noteBody"></p><div class="rowb" style="margin:0"><button class="btn" id="noteLove">Send a heart</button><button class="btn alt" id="noteSee">See the building</button></div>`;
+  $('#noteBody').textContent = '“' + n.text + '”';
+  sh.hidden = false; placeFloating(); sound('bottle');
+  const mark = love => { if (n.read || !S.canWrite) return; n.read = now(); n.love = love ? 1 : 0; write('notes', n.id, {read:n.read, love:n.love}, 'upd').catch(writeFail); syncNoteMarks(); refresh(); };
+  $('#shx').onclick = () => { mark(false); closeSheet(); };
+  $('#noteLove').onclick = () => { mark(true); closeSheet(); toast('Heart sent'); };
+  $('#noteSee').onclick = () => { mark(false); closeSheet(); inspect(x, y, true); };
+}
+function ingestNotes(list) {
+  const before = S.notes, m = new Map();
+  for (const [id, d] of list) if (d && inGrid(+d.x, +d.y)) m.set(id, {id, by:String(d.by || ''), at:num(d.at), x:Math.floor(+d.x), y:Math.floor(+d.y), text:String(d.text || '').slice(0, 140), read:num(d.read), love:d.love ? 1 : 0});
+  S.notes = m;
+  if (S.ready) for (const [id, n] of m) { const b = before.get(id);
+    if (!b && n.by !== S.uid) toast(`${nm(n.by)} pinned a note somewhere in town. Look for the envelope.`);
+    if (b && !b.read && n.read && n.by === S.uid) toast(n.love ? 'Your note was found and read, and they sent a heart back' : 'Your note has been found and read');
+  }
+  resolveNames([...m.values()].map(n => n.by)); syncNoteMarks(); refresh();
+}
+const ENVMAT = new THREE.SpriteMaterial({map:(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 48; const g = c.getContext('2d');
+  g.fillStyle = '#fffaf0'; g.strokeStyle = '#ff5f8a'; g.lineWidth = 3; g.beginPath(); g.roundRect ? g.roundRect(4, 6, 56, 36, 5) : g.rect(4, 6, 56, 36); g.fill(); g.stroke(); g.beginPath(); g.moveTo(5, 8); g.lineTo(32, 28); g.lineTo(59, 8); g.stroke();
+  g.fillStyle = '#ff5f8a'; g.beginPath(); g.arc(32, 30, 6, 0, Math.PI * 2); g.fill(); return new THREE.CanvasTexture(c); })(), depthTest:false, transparent:true});
+const ENVMINE = ENVMAT.clone(); ENVMINE.opacity = .45;
+const noteGroup = new THREE.Group(); scene.add(noteGroup);
+function syncNoteMarks() {
+  noteGroup.clear();
+  for (const n of S.notes.values()) { if (n.read) continue; const o = objs.get(n.x + '_' + n.y), h = o ? o.mesh.geometry.boundingBox.max.y : .3;
+    const s = new THREE.Sprite(n.by === S.uid ? ENVMINE : ENVMAT); s.position.set(n.x + .5, baseY(n.x, n.y) + h + .45, n.y + .5); s.scale.set(.42, .32, 1); s.userData.ph = Math.random() * 6; noteGroup.add(s); }
+}
+function renderNotes() {
+  const ns = [...S.notes.values()].sort((a, b) => b.at - a.at).slice(0, 8);
+  $('#notesBox').innerHTML = ns.length ? `<div class="list">${ns.map(n => `<div class="item" style="grid-template-columns:1fr auto"><div><span class="who">${n.by === S.uid ? 'You' : esc(nm(n.by))} → ${n.by === S.uid ? 'your partner' : 'you'}</span><q class="nt" data-id="${esc(n.id)}"></q></div><span class="when">${n.read ? (n.love ? 'read ♥' : 'read') : n.by === S.uid ? 'waiting' : '<b>unread</b>'}</span></div>`).join('')}</div>`
+    : '<div class="empty">Tap any building and choose <b>Leave a note</b> to pin one there for your partner to find.</div>';
+  $('#notesBox').querySelectorAll('q.nt').forEach(q => { const n = S.notes.get(q.dataset.id); q.textContent = n.by === S.uid || n.read ? '“' + n.text + '”' : 'Find the envelope on the map to read it.'; });
+}
 
 // ---------- the daily duet: a small challenge each of you does your half of ----------
 const DUETS = [
@@ -2569,7 +2624,7 @@ function renderTown() {
     <div class="hint" style="margin:0"><b>${LEVELS[li].n}</b>${nx ? ` · ${nx.p - pop} more people to become a ${nx.n}` : ' · the biggest it gets'}</div>
     <div class="bar"><i style="width:${nx ? clamp((pop - LEVELS[li].p) / (nx.p - LEVELS[li].p) * 100, 2, 100) : 100}%"></i></div>
     <p class="hint cost" style="justify-content:flex-start;font-size:14px;margin:6px 0 12px">Town makes ${RES.map(k => `${ICON[k]}${fmt(rate[k])}`).join(' ')} per minute, even while you're away.</p>`;
-  renderEcon(); renderAlmanac(); renderMysteries(); renderMemories(); renderCaravan();
+  renderEcon(); renderAlmanac(); renderMysteries(); renderMemories(); renderCaravan(); renderNotes();
   const ev = [];
   for (const t of S.tiles.values()) if (!netType(t.t) && t.t !== 'lot' && !B[t.t].keep) ev.push([t.at, t.by, `built ${B[t.t].n.toLowerCase()}`]);
   for (const g of S.gifts.values()) { ev.push([g.at, g.by, 'hid a surprise somewhere']); if (g.foundBy) ev.push([g.foundAt, g.foundBy, `found ${g.by === S.uid ? 'your' : nm(g.by) + "'s"} ${B[g.k].n.toLowerCase()}`]); }
@@ -2787,7 +2842,7 @@ async function serverGate() {
   return uid;
 }
 function serverLink(cid, uid) {
-  const COLS = ['tiles','players','gifts','claims','unlocks','votes','decisions','expeditions','discoveries','finds','mysteries','meta'];
+  const COLS = ['tiles','players','gifts','claims','unlocks','votes','decisions','expeditions','discoveries','finds','mysteries','notes','meta'];
   const cache = {}, subs = {}; COLS.forEach(c => { cache[c] = new Map(); subs[c] = []; });
   const pend = new Map(), peerH = [], evH = {};
   let ws = null, open = false, closed = false, retry = 500, queue = [], seq = 0, peers = [], mine = {}, me = '';
@@ -2865,7 +2920,7 @@ async function connect(cid) {
   peerMarks.forEach(pm => { scene.remove(pm.mesh); pm.el.remove(); }); peerMarks.clear();
   objs.forEach(o => scene.remove(o.mesh)); objs.clear();
   Object.assign(S, {cid, uid:c.uid, user:c.user, canWrite:c.canWrite, tiles:new Map(), players:new Map(), gifts:new Map(), meta:{name:''},
-    claims:new Map(), unlocks:new Map(), me:{banked:{c:0,w:0,s:0,j:0}, lastSeen:0, joined:0, sparks:0, stars:0, best:0, tk:TK_MAX, tkAt:0, runs:0}, meLoaded:false, prevSeen:0, ready:false, ready3:{tiles:false, players:false, gifts:false, meta:false}, peers:[], votes:new Map(), decisions:new Map(), exps:new Map(), discoveries:new Map(), finds:new Map(), myst:new Map(), open:new Set(), tabled:new Set(), tabledInit:false, lvl:-1, hide:null, seenGift:new Map(), room:null, slow:false});
+    claims:new Map(), unlocks:new Map(), me:{banked:{c:0,w:0,s:0,j:0}, lastSeen:0, joined:0, sparks:0, stars:0, best:0, tk:TK_MAX, tkAt:0, runs:0}, meLoaded:false, prevSeen:0, ready:false, ready3:{tiles:false, players:false, gifts:false, meta:false}, peers:[], votes:new Map(), decisions:new Map(), exps:new Map(), discoveries:new Map(), finds:new Map(), myst:new Map(), notes:new Map(), open:new Set(), tabled:new Set(), tabledInit:false, lvl:-1, hide:null, seenGift:new Map(), room:null, slow:false});
   S.mode = c.db ? 'cloud' : c.server ? 'server' : 'local';
   let link = null; if (c.server) { link = serverLink(cid, c.uid); try { S.me.name = localStorage.getItem('ttt-name') || ''; } catch (e) {} }
   S.store = c.db ? cloudStore(c.db, cid) : link ? link.store : localStore(cid);
@@ -2885,6 +2940,7 @@ async function connect(cid) {
   S.unsubs.push(S.store.watch('expeditions', l => ingestExps(l), err));
   S.unsubs.push(S.store.watch('discoveries', l => ingestDiscoveries(l), err));
   S.unsubs.push(S.store.watch('finds', l => ingestFinds(l), err));
+  S.unsubs.push(S.store.watch('notes', l => ingestNotes(l), err));
   S.unsubs.push(S.store.watchMeta(m => { S.meta = {name:String((m && m.name) || '').slice(0, 32), v2:num(m && m.v2), v3:num(m && m.v3)}; if (S.meta.v3 && S.meta.v3 !== ENG.v3) { ENG.v3 = S.meta.v3; ENG.groups = []; } $('#cityName').textContent = S.meta.name || 'Our Little Town'; if (S.meta.v2 && S.meta.v2 !== ENG.epoch) { ENG.epoch = S.meta.v2; ENG.groups = []; engineRecompute(); } markReady('meta', false); refresh(); }, err));
   try { S.room = link ? link.room : c.db && c.room ? await c.room.join('town-' + cid) : (!c.db ? localRoom(cid, c.uid) : null); } catch (e) { S.room = null; }
   if (S.room) {
@@ -3286,6 +3342,7 @@ function frameBody(t) {
     const [sx, sy, vis] = toScreen(pm.x + .5, .5, pm.y + .5);
     pm.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; pm.el.style.opacity = vis ? 1 : 0;
   }
+  for (const s of noteGroup.children) s.position.y += Math.sin(t / 500 + s.userData.ph) * .002;
   if (bottleMesh && bottleMesh.visible) { bottleMesh.position.y = baseY(...bottleMesh.userData.at) + .08 + Math.sin(t / 500) * .04; bottleMesh.rotation.y = Math.sin(t / 1300) * .5; TWINKLE.opacity = .45 + .45 * Math.abs(Math.sin(t / 450)); }
   animateNight(t); animateFall(t, dt); if (skyLanterns.length) animateLanterns(t);
   renderer.render(scene, camera);

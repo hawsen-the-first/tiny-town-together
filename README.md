@@ -104,6 +104,9 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
 - **The Thornwick caravan and curios.** Traders from the neighbouring village bring three new deals every day (Town tab), and each can be taken once a day by either of you. Harbour or railway towns get 25% more from every deal.
   - Some days the caravan carries a curio, and bottles sometimes do too: eight odd little objects with stories.
   - Collect all eight and you can build a Curio Museum.
+- **Notes on buildings.** Tap any building and choose Leave a note to pin a message there.
+  - Your partner sees an envelope floating over it, taps to read it, and can send a heart back, which you're told about.
+  - Recent notes are listed in the Town tab.
 - **Postcards.** The camera button under the layers button takes a framed snapshot of your town, captioned "Greetings from…" with the date, season and both your names. Save it, or long-press it on a phone.
 - **The Merry Wren.** Once you've found the coast, some bottles carry torn pages from a lost ship's log, three in all, each saying where she lies.
   - With all three, a broken mast shows above the waves and you learn to build a Boathouse.
