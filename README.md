@@ -5,6 +5,7 @@ A mobile-first co-op 3D city builder (three.js r128) for two or more people buil
 ## What's new
 - **Mysteries.** The Old Stones (a split riddle, solved at night) and the Sunken Bell (a split riddle, solved at first light) each end in a celebration and a reward. The Old Stones also bring the Wanderer.
 - **The Almanac.** Five secret buildings found by arranging the town just so, with cryptic hints.
+- **Seasonal festivals** and **postcards**: a shared goal every season, and framed snapshots of your town to keep.
 - **Together moments.** Wish lanterns need you both online at night, and your wishes are kept in Memories.
 - **Daily reasons to return.** Each day brings a message in a bottle and a daily duet with a streak.
 - **Seasons** follow the calendar: snow, blossom and autumn leaves.
@@ -98,6 +99,7 @@ After editing `index.html`, rerun `python3 build-pwa.py`. The PNG icons in `dist
   - Winter brings snow-covered ground, snow-capped pines and falling snow.
   - Spring brings blossom trees and drifting petals.
   - Autumn brings golden grass, orange and red trees, and falling leaves.
+- **Seasonal festivals.** Each season has a shared goal in the Council tab: Winter Lights (8 lanterns), Blossom Fair (10 trees and 3 parks), Midsummer Picnic (a fountain and 4 parks) and Harvest Bonfire (200 wood). Opening one brings a celebration, a reward and an entry in Memories, and each festival returns every year.
 - **Postcards.** The camera button under the layers button takes a framed snapshot of your town, captioned "Greetings from…" with the date, season and both your names. Save it, or long-press it on a phone.
 - **Sound effects.** Soft synthesised chimes play for discoveries, bottles, the waking stones and the bell. You can switch them off in the Town tab.
 - **The daily duet.** A small challenge every day that each of you does your own half of: build five things, win a Market Match round, hide or find a surprise, send a scout, or repair something.

@@ -768,7 +768,7 @@ function totals(t) {
   r.j -= GIFT_COST * S.gifts.size;
   if (S.discoveries.has('stones')) { r.c += 150; r.j += 30; }
   if (S.discoveries.has('bell')) { r.c += 100; r.j += 20; }
-  for (const f of S.finds.values()) { const g = BOTTLE_GIFT[f.kind]; if (g) for (const k in g) r[k] += g[k]; if (f.kind === 'duet') r.c += 50 + 10 * Math.min(7, f.streak || 1); }
+  for (const [fid, f] of S.finds) { const g = BOTTLE_GIFT[f.kind]; if (g) for (const k in g) r[k] += g[k]; if (f.kind === 'fest') { const fe = FESTS[fid.split('-')[1]]; if (fe && fe.give) for (const k in fe.give) r[k] -= fe.give[k]; } if (f.kind === 'duet') r.c += 50 + 10 * Math.min(7, f.streak || 1); }
   for (const e of S.exps.values()) { r.c -= 20 + (e.rush ? 40 : 0); r.w -= 10; }
   for (const id of S.claims.keys()) { const c = CLAIM[id]; if (c) for (const k of RES) r[k] += (c.r[k] || 0) - ((c.give && c.give[k]) || 0); }
   for (const [id, p] of S.players) if (id !== S.uid) for (const k of RES) r[k] += p.banked[k];
@@ -792,7 +792,7 @@ function mutate(changes, refund) {
   });
 }
 function sparks() {
-  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0) + (S.discoveries.has('bell') ? 6 : 0) + [...S.finds.values()].filter(f => f.kind === 'sparks').length * 3 + [...S.finds.values()].filter(f => f.kind === 'duet').length * 2;
+  let n = S.me.sparks + (S.discoveries.has('stones') ? 8 : 0) + (S.discoveries.has('bell') ? 6 : 0) + [...S.finds.values()].filter(f => f.kind === 'sparks').length * 3 + [...S.finds.values()].filter(f => f.kind === 'duet').length * 2 + [...S.finds.values()].filter(f => f.kind === 'fest').length * 4;
   for (const [id, p] of S.players) if (id !== S.uid) n += p.sparks;
   for (const id of S.claims.keys()) n += (CLAIM[id] && CLAIM[id].r.sp) || 0;
   for (const id of S.unlocks.keys()) n -= B[id].bp;
@@ -1812,7 +1812,7 @@ function renderAlmanac() {
 }
 
 // ---------- messages in bottles: one washes up somewhere along the water each day ----------
-const BOTTLE_GIFT = {treasure:{c:60, w:30, s:20}, note:{j:15}, hint:{j:5}, duet:{j:20}, wish:{j:30}};
+const BOTTLE_GIFT = {treasure:{c:60, w:30, s:20}, note:{j:15}, hint:{j:5}, duet:{j:20}, wish:{j:30}, fest:{c:150, j:40}};
 const NOTES = ['Whoever finds this: you are doing brilliantly. The other one owes you a cup of tea.', 'If you are reading this, look up and smile at whoever you are building this town with.',
   'I buried nothing here. But you did look, and that is half the fun.', 'Roses are red, lanes are cobbled, this town looks lovely, even if it wobbled.',
   'Note to self: one more house. Just one. Okay, two.', 'The best thing about this town is who you are building it with.',
@@ -1861,9 +1861,9 @@ function showBottle(f, mine) {
 }
 function ingestFinds(list) {
   const before = S.finds, m = new Map();
-  for (const [id, d] of list) if (/^(b|duet|wish)\d+$/.test(id) && d && ['hint', 'treasure', 'note', 'sparks', 'duet', 'wish'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, streak:clamp(Math.floor(num(d.streak)), 1, 99), with:String(d.with || ''), wishes:d.wishes && typeof d.wishes === 'object' ? Object.fromEntries(Object.entries(d.wishes).slice(0, 4).map(([k, v]) => [String(k), String(v || '').slice(0, 80)])) : {}});
+  for (const [id, d] of list) if ((/^(b|duet|wish)\d+$/.test(id) || /^fest-(winter|spring|summer|autumn)-\d{4}$/.test(id)) && d && ['hint', 'treasure', 'note', 'sparks', 'duet', 'wish', 'fest'].includes(d.kind)) m.set(id, {by:String(d.by || ''), at:num(d.at), kind:d.kind, streak:clamp(Math.floor(num(d.streak)), 1, 99), with:String(d.with || ''), wishes:d.wishes && typeof d.wishes === 'object' ? Object.fromEntries(Object.entries(d.wishes).slice(0, 4).map(([k, v]) => [String(k), String(v || '').slice(0, 80)])) : {}});
   S.finds = m;
-  if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) { if (f.kind !== 'wish') toast(f.kind === 'duet' ? `${nm(f.by)} collected today's duet reward for you both!` : `${nm(f.by)} found today's message in a bottle!`); }
+  if (S.ready) for (const [id, f] of m) if (!before.has(id) && f.by !== S.uid) { if (f.kind === 'fest') toast(`${nm(f.by)} opened the festival! Everyone celebrates.`); else if (f.kind !== 'wish') toast(f.kind === 'duet' ? `${nm(f.by)} collected today's duet reward for you both!` : `${nm(f.by)} found today's message in a bottle!`); }
   syncBottle(); refresh();
 }
 
@@ -1915,8 +1915,9 @@ function animateLanterns(t) {
   }
 }
 function renderMemories() {
+  const fs = [...S.finds].filter(([, f]) => f.kind === 'fest').sort((a, b) => b[1].at - a[1].at);
   const ws = [...S.finds.values()].filter(f => f.kind === 'wish').sort((a, b) => b.at - a.at);
-  $('#memories').innerHTML = ws.length ? `<div class="list">${ws.map(f => `<div class="item" style="grid-template-columns:1fr auto"><div><span class="who">Wish lanterns with ${esc(nm(f.by === S.uid ? f.with : f.by))}</span>${Object.entries(f.wishes).filter(([, v]) => v).map(([u, v]) => `<q>${esc(u === S.uid ? 'You' : nm(u))}: “${esc(v)}”</q>`).join('')}</div><span class="when">${new Date(f.at).toLocaleDateString()}</span></div>`).join('')}</div>`
+  $('#memories').innerHTML = (ws.length || fs.length) ? `<div class="list">${fs.map(([id, f]) => { const p = id.split('-'); return `<div class="item" style="grid-template-columns:1fr auto"><div><span class="who">${esc(FESTS[p[1]].n)} ${p[2]}</span><q>${esc(FESTS[p[1]].say)}</q></div><span class="when">${new Date(f.at).toLocaleDateString()}</span></div>`; }).join('')}${ws.map(f => `<div class="item" style="grid-template-columns:1fr auto"><div><span class="who">Wish lanterns with ${esc(nm(f.by === S.uid ? f.with : f.by))}</span>${Object.entries(f.wishes).filter(([, v]) => v).map(([u, v]) => `<q>${esc(u === S.uid ? 'You' : nm(u))}: “${esc(v)}”</q>`).join('')}</div><span class="when">${new Date(f.at).toLocaleDateString()}</span></div>`).join('')}</div>`
     : '<div class="empty">When you\'re both here after dark, light a wish lantern together from Who\'s here. Your wishes are kept here.</div>';
 }
 
@@ -1946,6 +1947,33 @@ function takePostcard() {
   img.src = shot;
 }
 $('#camBtn').onclick = takePostcard;
+
+// ---------- seasonal festivals: one shared goal per season, every year ----------
+const FESTS = {
+  winter:{n:'Winter Lights', t:'Light 8 lanterns so the town glows through the long nights.', need:['lantern', 8], say:'Lanterns twinkle on every corner, and everyone comes out in their scarves to see.'},
+  spring:{n:'Blossom Fair', t:'Plant 10 trees and make 3 parks for the fair.', need:[['tree', 10], ['park', 3]], say:'Blossom drifts over stalls of seedlings, and someone has strung bunting between the trees.'},
+  summer:{n:'Midsummer Picnic', t:'A fountain and 4 parks for the longest day.', need:[['fountain', 1], ['park', 4]], say:'Blankets on the grass, lemonade by the fountain, and nobody wants the evening to end.'},
+  autumn:{n:'Harvest Bonfire', t:'Bring 200 wood for the bonfire.', give:{w:200}, say:'The bonfire crackles, there are toffee apples, and the whole town sings badly together.'},
+};
+function festNow() { const s = seasonNow(), y = new Date().getFullYear(), fe = FESTS[s], id = `fest-${s}-${y}`, st = stats(), {r} = totals(now());
+  let have = 0, want = 0, ready;
+  if (fe.give) { have = Math.max(0, Math.floor(r.w)); want = fe.give.w; ready = canAfford(fe.give, r); }
+  else { const reqs = Array.isArray(fe.need[0]) ? fe.need : [fe.need]; for (const [k, v] of reqs) { have += Math.min(v, st.cnt[k] || 0); want += v; } ready = have >= want; }
+  return {s, fe, id, have, want, ready:ready && !S.finds.has(id), done:S.finds.get(id)}; }
+function openFestival() {
+  const f = festNow(); if (!f.ready || !S.canWrite) return;
+  const doc = {by:S.uid, at:now(), kind:'fest'}; S.finds.set(f.id, doc); write('finds', f.id, doc).catch(writeFail);
+  confetti(); setTimeout(confetti, 600); sound('discover');
+  modal(`<h2>${esc(f.fe.n)}!</h2><p>${esc(f.fe.say)}</p><div class="rw" style="display:flex;justify-content:center;margin:0 0 14px">${ICON.c}+150 ${ICON.j}+40 ${ICON.sp}+4 sparks</div><button class="btn" id="mclose">What a night</button>`);
+  $('#mclose').onclick = closeModal; refresh();
+}
+function renderFest() {
+  const f = festNow();
+  return `<div class="motion" style="border-color:#f2d58a;background:#fffbef"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b class="d" style="font-size:17px">${esc(f.fe.n)}</b><span class="hint" style="margin:0">this ${f.s}</span></div>
+    <p class="hint" style="margin:4px 0 8px">${esc(f.fe.t)}</p><div class="bar"><i style="width:${f.done ? 100 : pct(f.have, f.want)}%"></i></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span class="hint" style="margin:0">${f.done ? `Opened by ${esc(nm(f.done.by))} ${ago(f.done.at)}` : `${f.have} / ${f.want}${f.fe.give ? ' wood' : ''}`}</span>
+    ${f.done ? '<span class="ok">Celebrated</span>' : f.ready ? `<button class="btn" id="festGo" style="padding:8px 14px;min-height:40px">${f.fe.give ? 'Light the bonfire' : 'Open the festival'}</button>` : `<span class="rw">${ICON.c}150 ${ICON.j}40 ${ICON.sp}4</span>`}</div></div>`;
+}
 
 // ---------- the daily duet: a small challenge each of you does your half of ----------
 const DUETS = [
@@ -2110,7 +2138,7 @@ function renderCouncil(pop) {
   const desk = MOTIONS.filter(m => !S.decisions.has(m.id) && !motionReady(m, pop)).slice(0, 2);
   const done = MOTIONS.filter(m => S.decisions.has(m.id));
   const av = id => `<i style="background:${colOf(id)}" title="${esc(nm(id))}">${esc((id === S.uid ? 'Y' : nm(id)).slice(0, 1).toUpperCase())}</i>`;
-  return renderDuet() + `<p class="hint">You ${cs.length > 1 ? `and ${cs.length - 1} other councillor${cs.length > 2 ? 's' : ''} ` : ''}sit on the town council. Mayor Maple and the villagers table the big questions; <b>${need} of ${cs.length}</b> votes carry a motion, and <b>every decision is permanent</b>.</p>
+  return renderDuet() + renderFest() + `<p class="hint">You ${cs.length > 1 ? `and ${cs.length - 1} other councillor${cs.length > 2 ? 's' : ''} ` : ''}sit on the town council. Mayor Maple and the villagers table the big questions; <b>${need} of ${cs.length}</b> votes carry a motion, and <b>every decision is permanent</b>.</p>
     ${open.map(m => { const t = tally(m.id), mine = myVote(m.id); return `<div class="motion"><div class="who"><img alt="" src="${THUMB['npc_' + (m.from || 'maple')]}"><div><b class="d" style="font-size:17px">${esc(m.t)}</b><div class="hint" style="margin:0">${esc(NPCS.find(n => n.id === (m.from || 'maple')).n)}: “${esc(m.say)}”</div></div></div>
       <div class="opts">${m.opts.map(o => { const why = optBlock(o), vs = t[o.id] || []; return `<div class="opt${mine === o.id ? ' mine' : ''}${why ? ' no' : ''}"><div class="row"><b>${esc(o.n)}</b><span class="votes">${vs.map(av).join('')}${vs.length ? ` ${vs.length}/${need}` : ''}</span></div><div class="hint" style="margin:0">${esc(o.d)}</div>
         <div class="row"><span class="unl">${o.unl.map(u => `<img alt="${esc(B[u].n)}" title="${esc(B[u].n)}" src="${THUMB[u]}">`).join('')}</span>${why ? `<span class="hint" style="margin:0">${esc(why)}</span>` : mine === o.id ? '<span class="ok">Your vote</span>' : `<button class="btn${mine ? ' alt' : ''}" data-vote="${m.id}:${o.id}" style="padding:8px 14px;min-height:40px">${mine ? 'Change vote' : 'Vote'}</button>`}</div></div>`; }).join('')}</div></div>`; }).join('')}
@@ -2379,7 +2407,7 @@ function renderAll() {
     $('#myGifts').innerHTML = my.length ? `<div class="list">${my.map(g => `<div class="item"><img alt="" src="${THUMB[g.k]}"><div><b>${esc(B[g.k].n)}</b><q>${g.foundBy ? `Found by ${esc(nm(g.foundBy))} ${ago(g.foundAt)}${g.love ? ' · sent you a heart' : ''}` : 'Still hidden' + (g.hint ? ' · hint: ' + esc(g.hint) : '')}</q></div><span class="when">${ago(g.at)}</span></div>`).join('')}</div>` : '<div class="empty">Nothing hidden yet. Your partner will see a badge on Find when you do.</div>';
   }
   if (S.tab === 'town') renderTown();
-  const gi = goalsInfo(), waiting = openMotions().filter(m => !myVote(m.id)).length + (duetState().ready ? 1 : 0); S.npcReady = new Set(gi.npcs.filter(x => x.ready).map(x => x.n.id)); if (waiting) S.npcReady.add('maple');
+  const gi = goalsInfo(), waiting = openMotions().filter(m => !myVote(m.id)).length + (duetState().ready ? 1 : 0) + (festNow().ready ? 1 : 0); S.npcReady = new Set(gi.npcs.filter(x => x.ready).map(x => x.n.id)); if (waiting) S.npcReady.add('maple');
   const gd = $('#goalDot'); gd.hidden = !(gi.ready + waiting); gd.textContent = gi.ready + waiting;
   if (S.tab === 'goals') renderGoals(gi);
   if (S.tab === 'puzzle') renderPuzzlePane();
@@ -2435,7 +2463,7 @@ function renderTown() {
   for (const [id, u] of S.unlocks) ev.push([u.at, u.by, `unlocked the ${B[id].n.toLowerCase()} blueprint`]);
   for (const v of S.votes.values()) { const m = MOTIONS.find(x => x.id === v.m), o = m && m.opts.find(x => x.id === v.c); if (o) ev.push([v.at, v.by, `voted for ${o.n.toLowerCase()}`]); }
   for (const [k, e] of S.exps) { ev.push([e.at, e.by, `sent a scout ${compass(...k.split('_').map(Number))}`]); }
-  for (const f of S.finds.values()) ev.push([f.at, f.by, f.kind === 'duet' ? 'completed the daily duet' : f.kind === 'wish' ? `released wish lanterns with ${nm(f.with)}` : 'opened a message in a bottle']);
+  for (const f of S.finds.values()) ev.push([f.at, f.by, f.kind === 'duet' ? 'completed the daily duet' : f.kind === 'wish' ? `released wish lanterns with ${nm(f.with)}` : f.kind === 'fest' ? 'opened a festival' : 'opened a message in a bottle']);
   for (const [id, d] of S.discoveries) { const r = RECIPES.find(x => x.id === id); ev.push([d.at, d.by, r ? `discovered the ${r.n}` : 'woke the old stones']); }
   ev.sort((a, b) => b[0] - a[0]);
   $('#feed').innerHTML = ev.length ? `<div class="list">${ev.slice(0, 12).map(([at, by, txt]) => `<div class="item"><i class="pip" style="background:${colOf(by)}"></i><div><span class="who">${esc(nm(by))}</span> ${esc(txt)}</div><span class="when">${ago(at)}</span></div>`).join('')}</div>` : '<div class="empty">Nothing built yet. The first road is the hardest.</div>';
@@ -2846,6 +2874,7 @@ function renderGoals(gi) {
 }
 $('#goalsBox').addEventListener('click', e => {
   if (e.target.closest('#duetGo')) return claimDuet();
+  if (e.target.closest('#festGo')) return openFestival();
   const v = e.target.closest('[data-vote]'); if (v) { const [m, c] = v.dataset.vote.split(':'); return castVote(m, c); }
   const c = e.target.closest('[data-claim]'); if (c) return claim(c.dataset.claim);
   const o = e.target.closest('[data-open]'); if (o) return openNpc(NPCS.find(n => n.id === o.dataset.open));
